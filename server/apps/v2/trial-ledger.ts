@@ -113,6 +113,13 @@ export class TrialLedger {
     return row?.link ?? CHAIN_GENESIS;
   }
 
+  linkAt(trial: number): string | undefined {
+    const row = this.#db.prepare('SELECT link FROM v2_trial_chain WHERE trial = ?').get(trial) as
+      | { link: string }
+      | undefined;
+    return row?.link;
+  }
+
   #verifyChain(): void {
     const rows = this.#db
       .prepare(
@@ -210,6 +217,43 @@ export class TrialLedger {
   }
 }
 
+export interface ChainAnchor {
+  readonly trialsCounted: number;
+  readonly chainHead: string;
+}
+
+// The procedure of #2114: a store that does not extend the head anchored off-store was truncated
+// or rewritten
+export function anchorMismatch(
+  ledger: Pick<TrialLedger, 'count' | 'chainHead' | 'linkAt'>,
+  anchor: ChainAnchor,
+): string | undefined {
+  const counted = ledger.count();
+  if (counted < anchor.trialsCounted) {
+    return `the store counts ${counted} trials, fewer than the ${anchor.trialsCounted} anchored`;
+  }
+  const link =
+    counted === anchor.trialsCounted ? ledger.chainHead() : ledger.linkAt(anchor.trialsCounted);
+  if (link === anchor.chainHead) return undefined;
+  return `trial #${anchor.trialsCounted} links to ${link ?? 'nothing'}, not the anchored head ${anchor.chainHead}`;
+}
+
+const ANCHOR_ARG = /^(\d+):([0-9a-f]{64})$/;
+
+export function parseAnchor(arg: string): ChainAnchor {
+  const match = ANCHOR_ARG.exec(arg);
+  if (match === null) {
+    throw new Error(`--anchor takes <trials_counted>:<chain_head> from #2114, not ${arg}`);
+  }
+  return { trialsCounted: Number(match[1]), chainHead: match[2] as string };
+}
+
+function anchorFrom(args: readonly string[]): ChainAnchor | undefined {
+  const at = args.indexOf('--anchor');
+  if (at === -1) return undefined;
+  return parseAnchor(args[at + 1] ?? '');
+}
+
 export function sessionBLedger(path: string = SESSION_B_TRIALS_PATH): SessionBLedger {
   return JSON.parse(readFileSync(path, 'utf8')) as SessionBLedger;
 }
@@ -222,7 +266,11 @@ export function researchStorePath(env: NodeJS.ProcessEnv = process.env): string 
   );
 }
 
-export function main(storePath: string = researchStorePath()): number {
+export function main(
+  storePath: string = researchStorePath(),
+  args: readonly string[] = [],
+): number {
+  const anchor = anchorFrom(args);
   mkdirSync(dirname(storePath), { recursive: true });
   const db = openSharedStore(storePath);
   try {
@@ -230,12 +278,23 @@ export function main(storePath: string = researchStorePath()): number {
     process.stdout.write(
       `${JSON.stringify({ trials_counted: ledger.count(), chain_head: ledger.chainHead(), trials: ledger.list() }, null, 2)}\n`,
     );
-    return 0;
+    if (anchor === undefined) return 0;
+    const mismatch = anchorMismatch(ledger, anchor);
+    if (mismatch === undefined) {
+      process.stdout.write(
+        `anchor ok: the store extends trial #${anchor.trialsCounted}'s anchored head\n`,
+      );
+      return 0;
+    }
+    process.stderr.write(
+      `anchor FAILED: ${mismatch}; treat the store as tampered, flag it to David on #1747 and record no counted run to it\n`,
+    );
+    return 1;
   } finally {
     db.close();
   }
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit(main());
+  process.exit(main(researchStorePath(), process.argv.slice(2)));
 }
