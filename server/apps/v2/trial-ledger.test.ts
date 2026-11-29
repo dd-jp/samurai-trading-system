@@ -5,7 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimulatedClock } from '../../shared/index.js';
 import type { StoreHandle } from '../../shared/store/index.js';
 import { migratedMemoryStore } from '../../shared/store/migrated-template.js';
-import { main, researchStorePath, sessionBLedger, TrialLedger, trialHash } from './trial-ledger.js';
+import {
+  anchorMismatch,
+  main,
+  parseAnchor,
+  researchStorePath,
+  sessionBLedger,
+  TrialLedger,
+  trialHash,
+} from './trial-ledger.js';
 
 const clock = new SimulatedClock(new Date('2026-09-26T08:00:00.000Z'));
 const SESSION_B = sessionBLedger();
@@ -249,5 +257,118 @@ describe('main', () => {
       write.mockRestore();
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe('anchorMismatch (#2114)', () => {
+  function anchored() {
+    const db = migratedMemoryStore();
+    const ledger = new TrialLedger(db, clock, SESSION_B);
+    return { db, ledger, anchor: { trialsCounted: ledger.count(), chainHead: ledger.chainHead() } };
+  }
+
+  it('passes the store at the anchored head and one that extends it', () => {
+    const { ledger, anchor } = anchored();
+    expect(anchorMismatch(ledger, anchor)).toBeUndefined();
+    ledger.record('trend', { lookback: 60 });
+    expect(ledger.chainHead()).not.toBe(anchor.chainHead);
+    expect(anchorMismatch(ledger, anchor)).toBeUndefined();
+  });
+
+  it('fails a store that counts fewer trials than anchored', () => {
+    const { ledger, anchor } = anchored();
+    expect(anchorMismatch(ledger, { ...anchor, trialsCounted: anchor.trialsCounted + 1 })).toBe(
+      `the store counts 8 trials, fewer than the 9 anchored`,
+    );
+  });
+
+  it('fails a store at the anchored count with another head, and a longer one that does not extend it', () => {
+    const { ledger, anchor } = anchored();
+    const other = 'f'.repeat(64);
+    expect(anchorMismatch(ledger, { ...anchor, chainHead: other })).toBe(
+      `trial #8 links to ${anchor.chainHead}, not the anchored head ${other}`,
+    );
+    ledger.record('trend', { lookback: 60 });
+    expect(anchorMismatch(ledger, { ...anchor, chainHead: other })).toBe(
+      `trial #8 links to ${anchor.chainHead}, not the anchored head ${other}`,
+    );
+  });
+
+  it('names a missing link when the anchored trial has none', () => {
+    const fake = { count: () => 3, chainHead: () => 'x', linkAt: () => undefined };
+    expect(anchorMismatch(fake, { trialsCounted: 2, chainHead: 'a'.repeat(64) })).toBe(
+      `trial #2 links to nothing, not the anchored head ${'a'.repeat(64)}`,
+    );
+  });
+});
+
+describe('parseAnchor', () => {
+  it('reads <trials_counted>:<chain_head> and refuses anything else', () => {
+    const head = 'c'.repeat(64);
+    expect(parseAnchor(`17:${head}`)).toEqual({ trialsCounted: 17, chainHead: head });
+    for (const bad of ['', '17', `x:${head}`, `17:${head.slice(1)}`, `17:${head.toUpperCase()}`]) {
+      expect(() => parseAnchor(bad)).toThrow(
+        '--anchor takes <trials_counted>:<chain_head> from #2114',
+      );
+    }
+  });
+});
+
+describe('main --anchor', () => {
+  function run(anchorArg: (head: string) => string) {
+    const directory = mkdtempSync(join(tmpdir(), 'v2-trials-anchor-'));
+    const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const path = join(directory, 'research.sqlite');
+    try {
+      main(path, []);
+      const head = (JSON.parse(String(out.mock.calls[0]?.[0])) as { chain_head: string })
+        .chain_head;
+      out.mockClear();
+      const code = main(path, ['--anchor', anchorArg(head)]);
+      return {
+        code,
+        out: out.mock.calls.map(String).join(''),
+        err: err.mock.calls.map(String).join(''),
+      };
+    } finally {
+      out.mockRestore();
+      err.mockRestore();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+
+  it('exits 0 when the store extends the anchor', () => {
+    const result = run((head) => `8:${head}`);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("anchor ok: the store extends trial #8's anchored head");
+  });
+
+  it('exits 1 and names #1747 when it does not', () => {
+    const result = run(() => `9:${'0'.repeat(64)}`);
+    expect(result.code).toBe(1);
+    expect(result.err).toBe(
+      'anchor FAILED: the store counts 8 trials, fewer than the 9 anchored; treat the store as tampered, flag it to David on #1747 and record no counted run to it\n',
+    );
+  });
+
+  it('reads the --anchor=<value> form too, so the check is never skipped', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'v2-trials-inline-'));
+    const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      expect(main(join(directory, 'r.sqlite'), [`--anchor=9:${'0'.repeat(64)}`])).toBe(1);
+      expect(err.mock.calls.map(String).join('')).toContain('fewer than the 9 anchored');
+    } finally {
+      out.mockRestore();
+      err.mockRestore();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a malformed anchor before opening the store', () => {
+    expect(() => main('/nonexistent/never/created.sqlite', ['--anchor', 'nope'])).toThrow(
+      '--anchor takes',
+    );
   });
 });
