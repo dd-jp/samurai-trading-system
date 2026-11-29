@@ -249,6 +249,8 @@ export function parseAnchor(arg: string): ChainAnchor {
 }
 
 function anchorFrom(args: readonly string[]): ChainAnchor | undefined {
+  const inline = args.find((arg) => arg.startsWith('--anchor='));
+  if (inline !== undefined) return parseAnchor(inline.slice('--anchor='.length));
   const at = args.indexOf('--anchor');
   if (at === -1) return undefined;
   return parseAnchor(args[at + 1] ?? '');

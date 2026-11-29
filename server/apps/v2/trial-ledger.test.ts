@@ -352,6 +352,20 @@ describe('main --anchor', () => {
     );
   });
 
+  it('reads the --anchor=<value> form too, so the check is never skipped', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'v2-trials-inline-'));
+    const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      expect(main(join(directory, 'r.sqlite'), [`--anchor=9:${'0'.repeat(64)}`])).toBe(1);
+      expect(err.mock.calls.map(String).join('')).toContain('fewer than the 9 anchored');
+    } finally {
+      out.mockRestore();
+      err.mockRestore();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('refuses a malformed anchor before opening the store', () => {
     expect(() => main('/nonexistent/never/created.sqlite', ['--anchor', 'nope'])).toThrow(
       '--anchor takes',
