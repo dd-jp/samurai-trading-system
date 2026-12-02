@@ -8,7 +8,12 @@ import {
   type RawDailyBar,
 } from '../../providers/bar-store/index.js';
 import type { DailyBar, Logger } from '../../shared/index.js';
-import { barRefreshFor, NO_BAR_REFRESH, refreshAlpacaBars } from './bar-refresh.js';
+import {
+  ALPACA_KNOWN_HOLES,
+  barRefreshFor,
+  NO_BAR_REFRESH,
+  refreshAlpacaBars,
+} from './bar-refresh.js';
 
 const stores: ParquetBarStore[] = [];
 afterAll(() => {
@@ -152,6 +157,56 @@ describe('refreshAlpacaBars', () => {
     });
   });
 
+  it('writes a known hole on its recorded date and refuses one on any other (#2207)', async () => {
+    const store = await openStore();
+    const holed = {
+      adjusted: [rawBar(`${DATES[0]}T05:00:00Z`, 100), rawBar(`${DATES[1]}T05:00:00Z`, 25)],
+    };
+    const api = fakeApi({ SPY: flat(DATES, 200), RTX: holed, AAPL: holed });
+    const { logger } = recorder();
+    const report = await refreshAlpacaBars({
+      api,
+      store,
+      tradingDate: TRADING_DATE,
+      constituents: ['AAPL', 'RTX'],
+      logger,
+      knownHoles: {
+        RTX: { [DATES[1] as string]: 'spin-off' },
+        AAPL: { [DATES[2] as string]: 'x' },
+      },
+    });
+    expect(report.updated.map((u) => u.symbol)).toEqual(['SPY', 'RTX']);
+    expect(report.failed).toEqual([
+      { symbol: 'AAPL', reason: expect.stringMatching(/2016-01-05 is not one of its known holes/) },
+    ]);
+  });
+
+  it('counts failures outside the constituents apart in the summary (#2207)', async () => {
+    const store = await openStore();
+    await store.write('alpaca', [existingSeries('FB', DATES, 100)]);
+    const holed = {
+      adjusted: [rawBar(`${DATES[0]}T05:00:00Z`, 100), rawBar(`${DATES[1]}T05:00:00Z`, 20)],
+    };
+    const api = fakeApi({ SPY: flat(DATES, 200), FB: holed, AAPL: holed });
+    const { logger, entries } = recorder();
+    await refreshAlpacaBars({
+      api,
+      store,
+      tradingDate: TRADING_DATE,
+      constituents: ['AAPL'],
+      logger,
+      knownHoles: {},
+    });
+    expect(entries.find((e) => e.event === 'v2_bar_refresh_summary')?.message).toBe(
+      'refreshed 1/3 symbols, 0 unchanged, 2 failed (1 outside the constituents)',
+    );
+  });
+
+  it('allows the committed corporate-action holes of current members by date', () => {
+    expect(Object.keys(ALPACA_KNOWN_HOLES).sort()).toEqual(['APTV', 'EXE', 'RTX', 'SW']);
+    expect(Object.keys(ALPACA_KNOWN_HOLES.RTX ?? {})).toEqual(['2020-04-03']);
+  });
+
   it('records symbols with no Alpaca data as no-new-bars instead of failing', async () => {
     const store = await openStore();
     const api = fakeApi({ SPY: flat(DATES, 200) });
@@ -284,7 +339,7 @@ describe('refreshAlpacaBars', () => {
       trace_id: 'v2-bar-refresh',
       stage: 'v2',
       level: 'info',
-      message: 'refreshed 2/3 symbols, 1 unchanged, 0 failed',
+      message: 'refreshed 2/3 symbols, 1 unchanged, 0 failed (0 outside the constituents)',
     });
   });
 
