@@ -356,7 +356,7 @@ describe('the LSE table coverage cliff (#1378)', () => {
   );
 
   it('LSE_TABLE_COVERAGE_END currently equals both checked-through dates', () => {
-    expect(LSE_TABLE_COVERAGE_END).toBe('2028-12-31');
+    expect(LSE_TABLE_COVERAGE_END).toBe('2029-12-31');
     expect(LSE_HOLIDAYS_CHECKED_THROUGH).toBe(LSE_TABLE_COVERAGE_END);
     expect(LSE_HALF_DAYS_CHECKED_THROUGH).toBe(LSE_TABLE_COVERAGE_END);
   });
@@ -440,5 +440,15 @@ describe('the LSE table coverage cliff (#1378)', () => {
     expect(new Date('2028-12-31T12:00:00Z').getUTCDay()).toBe(0);
     expect(LSE_HALF_DAYS.has('2028-12-24')).toBe(false);
     expect(LSE_HALF_DAYS.has('2028-12-31')).toBe(false);
+  });
+
+  it('closes on the 2029 England bank holidays and early on the Monday eves (#1387)', () => {
+    expect(calendar.isTradingDay(new Date('2029-03-30T12:00:00Z'))).toBe(false);
+    expect(calendar.isTradingDay(new Date('2029-12-26T12:00:00Z'))).toBe(false);
+    expect(calendar.isTradingDay(new Date('2029-12-27T12:00:00Z'))).toBe(true);
+    expect(new Date('2029-12-24T12:00:00Z').getUTCDay()).toBe(1);
+    expect(calendar.sessionEnd(new Date('2029-12-31T10:00:00Z')).toISOString()).toBe(
+      '2029-12-31T12:30:00.000Z',
+    );
   });
 });
