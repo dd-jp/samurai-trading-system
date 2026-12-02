@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SimulatedClock } from '../../shared/index.js';
+import { type LogEntry, SimulatedClock } from '../../shared/index.js';
 import { migratedMemoryStore } from '../../shared/store/migrated-template.js';
 import {
   AlpacaSplitsError,
@@ -8,6 +8,7 @@ import {
   type SplitsWindow,
   SqliteSplitReads,
 } from './data/index.js';
+import { providerAuthFaults } from './provider-auth-faults.js';
 import { SqliteSplitChecks } from './split-checks.js';
 import {
   journalledSplitFeed,
@@ -45,7 +46,10 @@ function feedWith(eodhd: SplitsReader, alpaca: SplitsReader | undefined) {
   const clock = new SimulatedClock(new Date(`${DATE}T07:00:00.000Z`));
   const reads = new SqliteSplitReads(db);
   const checks = new SqliteSplitChecks(db, clock);
-  return { db, reads, checks, feed: liveSplitFeed({ eodhd, alpaca, reads, checks, clock }) };
+  const logs: LogEntry[] = [];
+  const authFaults = providerAuthFaults({ log: (entry) => logs.push(entry) });
+  const feed = liveSplitFeed({ eodhd, alpaca, reads, checks, authFaults, clock });
+  return { db, reads, checks, logs, feed };
 }
 
 describe('mergedWindows', () => {
@@ -123,14 +127,15 @@ describe('liveSplitFeed', () => {
     expect(calls).toHaveLength(2);
   });
 
-  it('journals a failed read with its reason, and a missing Alpaca key as one', async () => {
+  it('journals a failed read with its reason, and a missing Alpaca key as one, raising nothing', async () => {
     const cases: [Error, string][] = [
       [new EodhdRequestError('http_429'), 'http_429'],
+      [new EodhdRequestError('http_500'), 'http_500'],
       [new AlpacaSplitsError('timeout'), 'timeout'],
       [new Error('boom'), 'unexpected_error'],
     ];
     for (const [error, reason] of cases) {
-      const { db, feed } = feedWith(reader(error), undefined);
+      const { db, logs, feed } = feedWith(reader(error), undefined);
       await feed.refresh([{ instrument: 'AAPL', exchange: 'US', after: '2026-09-30' }], DATE);
       expect(rows(db)).toEqual([
         expect.objectContaining({
@@ -143,7 +148,37 @@ describe('liveSplitFeed', () => {
         expect.objectContaining({ source: 'alpaca', status: 'error', reason: 'no_alpaca_key' }),
       ]);
       expect(feed.sources('AAPL', 'US', DATE)).toEqual({ eodhd: [], alpaca: [] });
+      expect(logs).toEqual([]);
     }
+  });
+
+  it('raises one EODHD auth fault per trading day however many lines fail, still journalling each', async () => {
+    for (const status of ['http_401', 'http_403']) {
+      const { db, logs, feed } = feedWith(reader(new EodhdRequestError(status)), undefined);
+      const lines = ['BP', 'VOD', 'SHEL'].map((instrument) => ({
+        instrument,
+        exchange: 'LSE' as const,
+        after: '2026-09-30',
+      }));
+      await feed.refresh(lines, DATE);
+      await feed.refresh(lines, DATE);
+      await feed.refresh(lines, '2026-10-06');
+      expect(logs.map(({ level, event }) => ({ level, event }))).toEqual([
+        { level: 'error', event: 'v2_provider_auth_failed' },
+        { level: 'error', event: 'v2_provider_auth_failed' },
+      ]);
+      expect(logs[0]?.message).toContain(`EODHD refused a read on ${DATE} with ${status}`);
+      expect(logs[1]?.message).toContain('on 2026-10-06');
+      const failed = rows(db).filter((row) => (row as { reason: string }).reason === status);
+      expect(failed).toHaveLength(9);
+    }
+  });
+
+  it('raises an Alpaca auth fault under its own name', async () => {
+    const { logs, feed } = feedWith(reader(SPLIT), reader(new AlpacaSplitsError('http_401')));
+    await feed.refresh([{ instrument: 'AAPL', exchange: 'US', after: '2026-09-30' }], DATE);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.message).toContain('Alpaca refused a read');
   });
 });
 

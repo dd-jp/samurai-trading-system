@@ -10,6 +10,7 @@ import {
   type SplitsWindow,
   type SqliteSplitReads,
 } from './data/index.js';
+import type { ProviderAuthFaults } from './provider-auth-faults.js';
 import type { SplitCheckLedger, SplitRequest } from './split-checks.js';
 import type { SplitSources } from './split-crosscheck.js';
 
@@ -28,6 +29,7 @@ export interface SplitFeedDeps {
   readonly alpaca: SplitsReader | undefined;
   readonly reads: SqliteSplitReads;
   readonly checks: SplitCheckLedger;
+  readonly authFaults: ProviderAuthFaults;
   readonly clock: Clock;
 }
 
@@ -93,10 +95,12 @@ export function liveSplitFeed(deps: SplitFeedDeps): SplitFeed {
         deps.clock.now(),
       );
     } catch (error) {
+      const reason = reasonOf(error);
+      deps.authFaults.failed(source, reason, tradingDate);
       deps.reads.recordFailure(
         tradingDate,
         source,
-        { symbol, ...window, reason: reasonOf(error) },
+        { symbol, ...window, reason },
         deps.clock.now(),
       );
     }

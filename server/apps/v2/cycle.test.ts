@@ -69,6 +69,7 @@ import { DryRunBrokerAdapter } from './execution/dry-run-broker.js';
 import { V2OrderExecutor } from './execution/executor.js';
 import type { FillPricing } from './execution/simulated-costs.js';
 import { Journal } from './journal/index.js';
+import { providerAuthFaults } from './provider-auth-faults.js';
 import { storeView } from './reconcile.js';
 import { rebuildBooks, rewoundCopy } from './replay-book.js';
 import { CapitalConfigStore, ControlStore, PaperBooks, V2RiskGate } from './risk/index.js';
@@ -6042,16 +6043,18 @@ describe('runCycle: positions held across a split (#1865)', () => {
     ): CycleDeps & { readonly splitFeed: SplitFeed; readonly logs: LogEntry[] } {
       const db = storeOf(deps);
       const logs: LogEntry[] = [];
+      const logger = { log: (entry: LogEntry) => logs.push(entry) };
       return {
         ...withMarket(deps, bars),
         clock: checksClock,
-        logger: { log: (entry: LogEntry) => logs.push(entry) },
+        logger,
         logs,
         splitFeed: liveSplitFeed({
           eodhd,
           alpaca,
           reads: new SqliteSplitReads(db),
           checks: new SqliteSplitChecks(db, checksClock),
+          authFaults: providerAuthFaults(logger),
           clock: checksClock,
         }),
       };

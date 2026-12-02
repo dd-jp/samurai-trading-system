@@ -38,6 +38,7 @@ import {
   DEFAULT_HALF_SPREAD_BPS,
   type DecisionSleeveInputs,
   decisionSleeves,
+  dividendFeedFor,
   exitCodeFor,
   halfSpreadLookup,
   llmKeysPresent,
@@ -56,6 +57,7 @@ import {
   venueOf,
   withoutRefusedLse,
 } from './index.js';
+import { providerAuthFaults } from './provider-auth-faults.js';
 import { CapitalConfigStore } from './risk/index.js';
 import { RunLease } from './run-lease.js';
 import type { ModelPin } from './signal/index.js';
@@ -2263,6 +2265,7 @@ describe('newsWiringFor', () => {
 describe('splitFeedFor (#2025)', () => {
   const NOW = new Date('2026-10-05T07:00:00.000Z');
   const base: V2RootOptions = { tradingDate: '2026-10-05', dryRun: false };
+  const QUIET_FAULTS = providerAuthFaults({ log: () => {} });
 
   function fakeFetch(seen: URL[]): typeof fetch {
     return (async (input: URL) => {
@@ -2276,10 +2279,10 @@ describe('splitFeedFor (#2025)', () => {
   it('is absent with no EODHD key, a blank one, or on a dry run', () => {
     const clock = new SimulatedClock(NOW);
     const db = migratedMemoryStore();
-    expect(splitFeedFor(base, db, clock)).toBeUndefined();
-    expect(splitFeedFor({ ...base, eodhdApiKey: '  ' }, db, clock)).toBeUndefined();
+    expect(splitFeedFor(base, db, clock, QUIET_FAULTS)).toBeUndefined();
+    expect(splitFeedFor({ ...base, eodhdApiKey: '  ' }, db, clock, QUIET_FAULTS)).toBeUndefined();
     expect(
-      splitFeedFor({ ...base, dryRun: true, eodhdApiKey: 'eodhd-key' }, db, clock),
+      splitFeedFor({ ...base, dryRun: true, eodhdApiKey: 'eodhd-key' }, db, clock, QUIET_FAULTS),
     ).toBeUndefined();
   });
 
@@ -2296,6 +2299,7 @@ describe('splitFeedFor (#2025)', () => {
       },
       db,
       clock,
+      QUIET_FAULTS,
     );
     await feed?.refresh(
       [{ instrument: 'AAPL', exchange: 'US', after: '2026-10-01' }],
@@ -2312,6 +2316,42 @@ describe('splitFeedFor (#2025)', () => {
     );
   });
 
+  it('raises one EODHD auth fault for a day whose split and dividend reads all answer 401 (#2224)', async () => {
+    const clock = new SimulatedClock(NOW);
+    const db = migratedMemoryStore();
+    const logs: LogEntry[] = [];
+    const authFaults = providerAuthFaults({ log: (entry) => logs.push(entry) });
+    const options: V2RootOptions = {
+      ...base,
+      eodhdApiKey: 'eodhd-key',
+      alpacaDataCredentials: { apiKey: 'k', apiSecret: 's' },
+      splitFetch: (async (input: URL) =>
+        input.host === 'eodhd.com'
+          ? new Response('', { status: 401 })
+          : new Response(JSON.stringify({ corporate_actions: {} }))) as typeof fetch,
+    };
+    await splitFeedFor(options, db, clock, authFaults)?.refresh(
+      [
+        { instrument: 'AAPL', exchange: 'US', after: '2026-10-01' },
+        { instrument: 'MSFT', exchange: 'US', after: '2026-10-01' },
+      ],
+      '2026-10-05',
+    );
+    await dividendFeedFor(options, db, clock, authFaults)?.refresh([
+      { instrument: 'AAPL', exchange: 'US', after: '2026-10-01', through: '2026-10-04' },
+    ]);
+    expect(logs.map(({ level, event }) => ({ level, event }))).toEqual([
+      { level: 'error', event: 'v2_provider_auth_failed' },
+    ]);
+    expect(logs[0]?.message).not.toContain('eodhd-key');
+    expect(
+      db.prepare("SELECT COUNT(*) AS n FROM v2_split_reads WHERE reason = 'http_401'").get(),
+    ).toEqual({ n: 2 });
+    expect(
+      db.prepare("SELECT COUNT(*) AS n FROM v2_dividend_reads WHERE reason = 'http_401'").get(),
+    ).toEqual({ n: 1 });
+  });
+
   it('records a missing Alpaca pair as a failed read', async () => {
     const seen: URL[] = [];
     const db = migratedMemoryStore();
@@ -2319,6 +2359,7 @@ describe('splitFeedFor (#2025)', () => {
       { ...base, eodhdApiKey: 'eodhd-key', splitFetch: fakeFetch(seen) },
       db,
       new SimulatedClock(NOW),
+      QUIET_FAULTS,
     );
     await feed?.refresh(
       [{ instrument: 'AAPL', exchange: 'US', after: '2026-10-01' }],
