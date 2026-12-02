@@ -441,7 +441,7 @@ David ruled in chat on 2026-10-02, recorded on [#2009](https://github.com/dd-jp/
 1. **A stale year-start fix blocks entries only ([#2009](https://github.com/dd-jp/samurai-trading-system/issues/2009#issuecomment-5956109366)).** When the last BoE XUDLUSS fix on or before 1 January is more than `DAY_FIX_MAX_GAP_DAYS` (7) days before it, the risk gate refuses every entry (`FX_YEAR_START_COVERAGE`) and the cycle sends a critical alert. Exits, fill ingest, cash in lieu and marks keep pricing at the stale fix, named in `fx_source` as #1947 does, so a stale rate never skips an exit. FX is excluded from the loss budget, so the error this leaves is small. The dashboard positions panel and the Telegram poller reload the FX file as the tax reader does.
 2. **The block covers all venues ([#2009](https://github.com/dd-jp/samurai-trading-system/issues/2009#issuecomment-5956394097)).** GBP entries are refused too: the loss budget values USD holdings at this rate, so a GBP entry would otherwise be sized against the wrong equity.
 
-## Proposal and rulings of 2026-10-02 — candidate 3 (volatility-targeted index hold), S2: built, not run
+## Proposal and rulings of 2026-10-02 — candidate 3 (volatility-targeted index hold), S2: FAIL (2026-10-19)
 
 Pre-declared and built behind the `Sleeve` contract (`server/apps/v2/signal/vol-target-index.ts`, run by `npm run v2:backtest -- vol-target-index` through `server/apps/v2/backtest-cli.ts`) for [#1785](https://github.com/dd-jp/samurai-trading-system/issues/1785). No trial is recorded. David answered the four questions put to him in chat on 2026-10-02 ([#1785 comment](https://github.com/dd-jp/samurai-trading-system/issues/1785#issuecomment-5957294204), [and the next](https://github.com/dd-jp/samurai-trading-system/issues/1785#issuecomment-5957339307)); the table below is the design as ruled, and the trial runs after PR #2016 is reviewed and merged.
 
@@ -456,6 +456,8 @@ Pre-declared and built behind the `Sleeve` contract (`server/apps/v2/signal/vol-
 | Capital and walk-forward | £10,000 × 0.7 (£7,000), ruling (d) below; the loss cap stays £1,500; 16 folds with a 20-session embargo (#1515, the vol window); 1× and 2× cost passes; entry limit at the decision close with #1815's cap. |
 
 **Trials and MinBTL:** 12 before, 14 after. Under ruling (a) the limit comes from this candidate's own window, 147, so 14 fits. The CLI reports the limit and does not enforce it.
+
+**Result (2026-10-19, [#2002](https://github.com/dd-jp/samurai-trading-system/issues/2002#issuecomment-6267835646)): FAIL.** Run on the Mac under main. Six of the seven checks failed: deflated Sharpe 0.21 (0.12 walk-forward) against 0.95, and PBO 0.84 against 0.10. The count above was stale by run time. Candidate 1's Mac re-run after #1815 added rows 11–12, candidate 2 took 13–14, candidate 3 landed at 15–16, and #1860's sizing trial added row 17. The ledger holds 17 counted trials as of 2026-12-02 (doc 81).
 
 **Known biases:** Saxo closes carry no distributions (R8), and a book that is out of the market part of the time loses less of that carry than the always-long benchmark, which flatters the strategy. The harness has no resize action, so a held position cannot be scaled down in place; the rule cuts it to zero above the ceiling and re-enters at a fresh, smaller vol-scaled size. At £7,000 whole-share rounding never sizes the six main lines to 0; at £1,400 it would have on 0–3% of days (up to 17% on high-ATR days).
 
