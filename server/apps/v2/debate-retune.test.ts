@@ -336,6 +336,17 @@ describe('runDebateRetune', () => {
     expect(deps.ledger.count()).toBe(2);
   });
 
+  it('refuses a window reaching into the locked holdout and records nothing', async () => {
+    const paper = paperStore();
+    settleMany(paper, 25);
+    const deps = runDeps(paper);
+    const backtest = { ...deps.backtest, window: { from: '2016-01-04', to: '2025-09-25' } };
+    await expect(
+      runDebateRetune({ ...deps, backtest }, '2026-11-21', '2026-12-02', RUN_READY),
+    ).rejects.toThrow(/window ends 2025-09-25, inside the locked holdout after 2025-09-24/);
+    expect(deps.ledger.count()).toBe(1);
+  });
+
   it('defaults to arm 2 walk-forward over 2016-01-04 to the day before the locked holdout', () => {
     expect(DEBATE_RETUNE_WINDOW).toEqual({ from: '2016-01-04', to: '2025-09-24' });
   });

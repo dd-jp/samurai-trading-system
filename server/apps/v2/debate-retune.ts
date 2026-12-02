@@ -154,6 +154,15 @@ function retuneTrials(run: RetuneBacktest, grid: readonly RetunePoint[]) {
   }));
 }
 
+function withinHoldoutBound(window: RetuneWindow): RetuneWindow {
+  if (window.to > DEBATE_RETUNE_WINDOW.to) {
+    throw new Error(
+      `debate retune: window ends ${window.to}, inside the locked holdout after ${DEBATE_RETUNE_WINDOW.to}`,
+    );
+  }
+  return window;
+}
+
 // G11 ruling 5: every grid point is simulated against a scratch ledger, so only the one the caller
 // records counts. The verdict deflates by the real ledger's count plus that one
 async function rankRetunes(
@@ -162,7 +171,7 @@ async function rankRetunes(
   clock: Clock,
 ): Promise<RetuneSelection> {
   const grid = run.grid ?? debateRetuneGrid();
-  const window = run.window ?? DEBATE_RETUNE_WINDOW;
+  const window = withinHoldoutBound(run.window ?? DEBATE_RETUNE_WINDOW);
   const embargo = embargoOf(grid);
   const scratch = openSharedStore(':memory:');
   try {
@@ -220,11 +229,7 @@ function pointResult(point: RetunePoint, verdict: BacktestVerdict, at: number): 
   };
 }
 
-function retuneBookSpec(
-  sizing: SleeveSizing,
-  trial: number,
-  configHash: string,
-): RetuneBookSpec {
+function retuneBookSpec(sizing: SleeveSizing, trial: number, configHash: string): RetuneBookSpec {
   return {
     sleeveId: DEBATE_SLEEVE_ID,
     variant: 'retune',
