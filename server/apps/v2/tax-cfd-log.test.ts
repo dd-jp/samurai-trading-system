@@ -6,6 +6,7 @@ import {
   cfdTaxYearsOf,
   type TaxCfdBookDayRow,
   type TaxCfdCarryRow,
+  type TaxCfdDividendRow,
   type TaxCfdFillRow,
 } from './tax-cfd-log.js';
 import { buildTaxLog, type DayRate, taxYearLog } from './tax-log.js';
@@ -110,12 +111,27 @@ function bookDay(tradingDate: string, financing: number, borrow: number): TaxCfd
   };
 }
 
+function dividend(
+  overrides: Partial<TaxCfdDividendRow> &
+    Pick<TaxCfdDividendRow, 'client_order_id' | 'ex_date' | 'qty'>,
+): TaxCfdDividendRow {
+  return {
+    book_id: 'debate/primary',
+    instrument: 'VOD',
+    withholding: 0,
+    declared_per_share: 0.02,
+    fx_declared_per_gbp: 1,
+    ...overrides,
+  };
+}
+
 const BOOK_DAYS = [bookDay('2026-05-04', 1.1, 0.4), bookDay('2026-05-05', 0.85, 0.4)];
 
 function journal(overrides: Partial<CfdTaxJournal> = {}): CfdTaxJournal {
   return {
     fills: [...LONG_GBP, ...SHORT_USD],
     carry: CARRY,
+    dividends: [],
     bookDays: BOOK_DAYS,
     splits: [],
     ...overrides,
@@ -168,6 +184,7 @@ describe('buildCfdTaxLog', () => {
         commission_gbp: expect.closeTo(6, 12),
         financing_gbp: expect.closeTo(0.75, 12),
         borrow_gbp: 0,
+        dividend_gbp: 0,
         net_gbp: expect.closeTo(10 - 6 - 0.75, 9),
       },
       {
@@ -177,6 +194,7 @@ describe('buildCfdTaxLog', () => {
         commission_gbp: expect.closeTo(2.5 / 1.25 + 2.6 / 1.3, 12),
         financing_gbp: expect.closeTo(1.2, 12),
         borrow_gbp: expect.closeTo(0.8, 12),
+        dividend_gbp: 0,
         net_gbp: expect.closeTo(1600 - 1800 / 1.3 - 4 - 1.2 - 0.8, 9),
       },
     ]);
@@ -199,6 +217,7 @@ describe('buildCfdTaxLog', () => {
       commission_gbp: 0,
       financing_gbp: 0,
       borrow_gbp: 0,
+      dividend_gbp: 0,
       net_gbp: 0,
       treatment: 'unconfirmed',
     });
@@ -433,3 +452,189 @@ describe('buildCfdTaxLog', () => {
     ]);
   });
 });
+
+describe('buildCfdTaxLog dividends (#2180)', () => {
+  const VOD_NET = 10 - 6 - 0.75;
+  const TSLA_NET = 1600 - 1800 / 1.3 - 4 - 1.2 - 0.8;
+
+  function rowOf(dividends: readonly TaxCfdDividendRow[], instrument: string) {
+    const log = buildCfdTaxLog(journal({ dividends }), dayRate);
+    if (log.heldOut.length > 0) throw new Error(`held out: ${log.heldOut[0]?.reason}`);
+    return log.disposals.find((row) => row.instrument === instrument);
+  }
+
+  it("adds a long CFD's dividend credit to its disposal net", () => {
+    const row = rowOf(
+      [dividend({ client_order_id: 'vod-entry', ex_date: '2026-05-05', qty: 100 })],
+      'VOD',
+    );
+    expect(row?.dividend_gbp).toBeCloseTo(2, 12);
+    expect(row?.net_gbp).toBeCloseTo(VOD_NET + 2, 9);
+  });
+
+  it("takes a short CFD's dividend debit off its disposal net", () => {
+    const debit = dividend({
+      instrument: 'TSLA',
+      client_order_id: 'tsla-entry',
+      ex_date: '2026-06-01',
+      qty: -10,
+      declared_per_share: 0.5,
+      fx_declared_per_gbp: 1.27,
+    });
+    const row = rowOf([debit], 'TSLA');
+    expect(row?.dividend_gbp).toBeCloseTo(-5 / 1.27, 12);
+    expect(row?.net_gbp).toBeCloseTo(TSLA_NET - 5 / 1.27, 9);
+  });
+
+  it('converts a non-GBP dividend at its recorded rate, after withholding, as the booking did', () => {
+    const fxQuotePerGbp = 1.27;
+    const fxDeclaredPerGbp = 1.18;
+    const perShareNative = (0.25 * fxQuotePerGbp) / fxDeclaredPerGbp;
+    const bookedGbp = (10 * perShareNative * (1 - 0.3)) / fxQuotePerGbp;
+    const fills = [
+      fill({
+        fill_id: 'msft-open',
+        client_order_id: 'msft-entry',
+        instrument: 'MSFT',
+        venue: 'saxo_cfd_usd',
+        qty: 10,
+        currency: 'USD',
+        price_native: 400,
+        fee_native: 0,
+      }),
+      fill({
+        fill_id: 'msft-close',
+        instrument: 'MSFT',
+        venue: 'saxo_cfd_usd',
+        side: 'sell',
+        qty: 10,
+        currency: 'USD',
+        price_native: 400,
+        fee_native: 0,
+        trading_date: '2026-07-01',
+        fill_date: '2026-07-01',
+      }),
+    ];
+    const eur = dividend({
+      instrument: 'MSFT',
+      client_order_id: 'msft-entry',
+      ex_date: '2026-06-01',
+      qty: 10,
+      withholding: 0.3,
+      declared_per_share: 0.25,
+      fx_declared_per_gbp: fxDeclaredPerGbp,
+    });
+    const log = buildCfdTaxLog(
+      journal({ fills, carry: [], bookDays: [], dividends: [eur] }),
+      dayRate,
+    );
+    expect(log.heldOut).toEqual([]);
+    const [row] = log.disposals;
+    expect(row?.dividend_gbp).toBeCloseTo(bookedGbp, 12);
+    expect(row?.dividend_gbp).toBeCloseTo((10 * 0.25 * 0.7) / fxDeclaredPerGbp, 12);
+    expect(row?.net_gbp).toBeCloseTo(4000 / 1.3 - 4000 / 1.25 + bookedGbp, 9);
+  });
+
+  it('sums several dividends on one position and keeps each round trip to its own', () => {
+    const twice = [
+      ...LONG_GBP,
+      fill({
+        fill_id: 'vod-reopen',
+        client_order_id: 'vod-entry-2',
+        trading_date: '2026-06-01',
+        fill_date: '2026-06-01',
+      }),
+      fill({
+        fill_id: 'vod-reclose',
+        side: 'sell',
+        trading_date: '2026-06-03',
+        fill_date: '2026-06-03',
+      }),
+    ];
+    const log = buildCfdTaxLog(
+      journal({
+        fills: twice,
+        dividends: [
+          dividend({ client_order_id: 'vod-entry', ex_date: '2026-05-05', qty: 100 }),
+          dividend({
+            client_order_id: 'vod-entry',
+            ex_date: '2026-05-07',
+            qty: 100,
+            declared_per_share: 0.03,
+          }),
+          dividend({ client_order_id: 'vod-entry-2', ex_date: '2026-06-02', qty: 100 }),
+        ],
+      }),
+      dayRate,
+    );
+    expect(log.heldOut).toEqual([]);
+    expect(log.disposals.map((row) => [row.instrument, row.open_date, row.dividend_gbp])).toEqual([
+      ['VOD', '2026-05-01', expect.closeTo(5, 12)],
+      ['VOD', '2026-06-01', expect.closeTo(2, 12)],
+    ]);
+    const year = cfdTaxYearLog(log, 2026);
+    expect(year.dividend_gbp).toBeCloseTo(7, 12);
+    expect(year.net_gbp).toBeCloseTo(sumNet(log.disposals), 9);
+  });
+
+  it('nets nothing for a position with no dividend, and ignores another book', () => {
+    const elsewhere = dividend({
+      book_id: 'debate/other',
+      client_order_id: 'vod-entry',
+      ex_date: '2026-05-05',
+      qty: 100,
+    });
+    const row = rowOf([elsewhere], 'VOD');
+    expect(row?.dividend_gbp).toBe(0);
+    expect(row?.net_gbp).toBeCloseTo(VOD_NET, 9);
+  });
+
+  it.each([
+    ['amount', { declared_per_share: null }],
+    ['rate', { fx_declared_per_gbp: null }],
+  ])('holds the name out when a joined dividend has no declared %s', (_name, missing) => {
+    const undeclared = dividend({
+      client_order_id: 'vod-entry',
+      ex_date: '2026-05-05',
+      qty: 100,
+      ...missing,
+    });
+    const log = buildCfdTaxLog(journal({ dividends: [undeclared] }), dayRate);
+    expect(log.disposals.map((row) => row.instrument)).toEqual(['TSLA']);
+    expect(log.heldOut).toEqual([
+      {
+        instrument: 'VOD',
+        venue: 'saxo_cfd_gbp',
+        reason:
+          'dividend on 2026-05-05 has no declared amount and rate (booked before migration 0107, or declared in two currencies)',
+        fills: 2,
+        taxYears: [2026],
+      },
+    ]);
+  });
+
+  it('holds the name out when a dividend joins no opening order, and keeps one on an open position', () => {
+    const stray = dividend({ client_order_id: 'vod-close-order', ex_date: '2026-05-05', qty: 100 });
+    const log = buildCfdTaxLog(journal({ dividends: [stray] }), dayRate);
+    expect(log.heldOut.map((held) => [held.instrument, held.reason])).toEqual([
+      ['VOD', "dividend on 2026-05-05 joins no position's opening order"],
+    ]);
+    const reopened = [
+      ...LONG_GBP,
+      fill({ fill_id: 'vod-again', client_order_id: 'vod-entry-2', fill_date: '2026-06-01' }),
+    ];
+    const open = buildCfdTaxLog(
+      journal({
+        fills: reopened,
+        dividends: [dividend({ client_order_id: 'vod-entry-2', ex_date: '2026-06-02', qty: 100 })],
+      }),
+      dayRate,
+    );
+    expect(open.heldOut).toEqual([]);
+    expect(open.disposals.find((row) => row.instrument === 'VOD')?.dividend_gbp).toBe(0);
+  });
+});
+
+function sumNet(rows: readonly { readonly net_gbp: number }[]): number {
+  return rows.reduce((total, row) => total + row.net_gbp, 0);
+}

@@ -42,7 +42,8 @@ const CFD_ROW: TaxCfdDisposalWire = {
   commission_gbp: 4,
   financing_gbp: 1.2,
   borrow_gbp: 0.8,
-  net_gbp: 209.38,
+  dividend_gbp: -2.5,
+  net_gbp: 206.88,
   treatment: 'unconfirmed',
 };
 
@@ -165,7 +166,8 @@ describe('TaxPanel (P13)', () => {
             commission_gbp: 8,
             financing_gbp: 2.4,
             borrow_gbp: 1.6,
-            net_gbp: 208.38,
+            dividend_gbp: -5,
+            net_gbp: 205.88,
             treatment: 'unconfirmed',
           },
         }),
@@ -178,9 +180,9 @@ describe('TaxPanel (P13)', () => {
         .slice(1)
         .map((row) => row.textContent),
     ).toEqual([
-      '2026-07-012026-05-01TSLA saxo_cfd_usd short10.0000200.0000 / 180.0000 USD1.2500 / 1.3000 USD/GBP (boe-xudluss:2026-05-01 boe-xudluss:2026-07-01)£215.38£4.00£1.20£0.80£209.38',
-      '2026-07-012026-05-01VOD saxo_cfd_gbp long10.0000200.0000 / 180.0000 GBPGBP£215.38£4.00£1.20£0.80−£1.00',
-      'Total£430.76£8.00£2.40£1.60£208.38',
+      '2026-07-012026-05-01TSLA saxo_cfd_usd short10.0000200.0000 / 180.0000 USD1.2500 / 1.3000 USD/GBP (boe-xudluss:2026-05-01 boe-xudluss:2026-07-01)£215.38£4.00£1.20£0.80−£2.50£206.88',
+      '2026-07-012026-05-01VOD saxo_cfd_gbp long10.0000200.0000 / 180.0000 GBPGBP£215.38£4.00£1.20£0.80−£2.50−£1.00',
+      'Total£430.76£8.00£2.40£1.60−£5.00£205.88',
     ]);
     expect(table.textContent).toContain('treatment unconfirmed');
     expect(within(region()).getByRole('list', { name: 'CFDs held out' }).textContent).toBe(

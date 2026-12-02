@@ -116,8 +116,9 @@ separate log from the same broker-routed fills.
 - **Treatment unconfirmed.** Every row, the year summary and the CSV carry
   `treatment: unconfirmed`. How CFD disposals, automation and shorting are
   treated waits on the accountant's written confirmation (doc 69 R1 extended;
-  #2001 item 1 asks the same of share shorts). The log records the facts and
-  decides nothing: no row is netted into the share log's gain.
+  #2001 item 1 asks the same of share shorts). The one ruled part is dividend
+  adjustments (below). Otherwise the log records the facts and decides
+  nothing: no row is netted into the share log's gain.
 - **One row per closed position.** A position runs from flat to flat in one
   book, long or short. The row has the open and close dates (London fill
   dates), qty, the qty-weighted open and close prices in the quote currency,
@@ -132,16 +133,29 @@ separate log from the same broker-routed fills.
   (`server/apps/v2/risk/cfd-carry.ts`). Since migration 0094 each mark
   journals that carry per position in `v2_cfd_carry`, keyed by the position's
   opening order; `v2_book_days` keeps the book total. `net_gbp` is realised P&L
-  less commission, financing and borrow. The carry is the modelled paper
+  less commission, financing and borrow, plus the dividend adjustment. The carry is the modelled paper
   accrual. Saxo's booked financing is not read yet, so live figures need the
   broker's statement until it is.
+- **Dividend adjustments.** David's ruling of 2026-12-02
+  ([#2180](https://github.com/dd-jp/samurai-trading-system/issues/2180#issuecomment-7359480164)):
+  a CFD's dividend adjustment is part of its CGT disposal, not dividend
+  income. A long's credit adds to the gain and a short's debit is an allowable
+  cost that reduces it, so the year reports one net gain on SA108. Each
+  `v2_cfd_dividends` row joins the disposal whose opening order it is keyed by,
+  as carry does. `dividend_gbp` is qty × the declared per-share amount × (1 −
+  withholding) ÷ the declared-currency-per-GBP rate recorded with the booking
+  (migration 0107, #2177), never a fresh rate. `qty` is signed, so a long is a
+  credit and a short a debit, matching the booked `amount_gbp`.
 - **Held out, never guessed.** A name is held out, with the reason and its
   fill count, when any fill predates migration 0085 or has no day rate, its
   fills are in two currencies, a fill crosses the position through flat, two
   books trade it (the broker nets them), a mark inside a position has a book
   carry total that its `v2_cfd_carry` rows do not sum to (a mark before
-  migration 0094), a split falls while a position is open, or a position's
-  closing fills fall in two tax years.
+  migration 0094), a split falls while a position is open, a position's
+  closing fills fall in two tax years, a dividend joined to a position has no
+  declared amount and rate (booked before migration 0107, or an ex-date
+  declared in two currencies), or a dividend row is keyed by no position's
+  opening order.
 - **Served.** `/api/v2/tax` serves the CFD year as `cfd_disposals` beside the
   share log, and `&format=cfd-csv` downloads it as
   `samurai-tax-cfd-<yyyy-yy>.csv`, with held-out names as `held_out` rows and

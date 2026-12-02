@@ -519,6 +519,7 @@ export interface TaxCfdDisposalWire {
   readonly commission_gbp: number;
   readonly financing_gbp: number;
   readonly borrow_gbp: number;
+  readonly dividend_gbp: number;
   readonly net_gbp: number;
   readonly treatment: TaxCfdTreatmentWire;
 }
@@ -530,6 +531,7 @@ export interface TaxCfdLogWire {
   readonly commission_gbp: number;
   readonly financing_gbp: number;
   readonly borrow_gbp: number;
+  readonly dividend_gbp: number;
   readonly net_gbp: number;
   readonly treatment: TaxCfdTreatmentWire;
 }
@@ -863,6 +865,7 @@ export const V2_WIRE_FIELD_NAMES = {
     'commission_gbp',
     'financing_gbp',
     'borrow_gbp',
+    'dividend_gbp',
     'net_gbp',
     'treatment',
   ]),
@@ -885,6 +888,7 @@ export const V2_WIRE_FIELD_NAMES = {
     'commission_gbp',
     'financing_gbp',
     'borrow_gbp',
+    'dividend_gbp',
     'net_gbp',
     'treatment',
   ]),

@@ -28,6 +28,17 @@ export interface TaxCfdCarryRow {
   readonly borrow_gbp: number;
 }
 
+export interface TaxCfdDividendRow {
+  readonly book_id: string;
+  readonly instrument: string;
+  readonly client_order_id: string;
+  readonly ex_date: string;
+  readonly qty: number;
+  readonly withholding: number;
+  readonly declared_per_share: number | null;
+  readonly fx_declared_per_gbp: number | null;
+}
+
 export interface TaxCfdBookDayRow {
   readonly book_id: string;
   readonly trading_date: string;
@@ -38,6 +49,7 @@ export interface TaxCfdBookDayRow {
 export interface CfdTaxJournal {
   readonly fills: readonly TaxCfdFillRow[];
   readonly carry: readonly TaxCfdCarryRow[];
+  readonly dividends: readonly TaxCfdDividendRow[];
   readonly bookDays: readonly TaxCfdBookDayRow[];
   readonly splits: readonly TaxSplitRow[];
 }
@@ -89,7 +101,12 @@ function legOf(fill: TaxCfdFillRow, dayRate: DayRate): Outcome<CfdLeg> {
   };
 }
 
-function cyclesOf(legs: readonly CfdLeg[]): Outcome<CfdLeg[][]> {
+interface Cycles {
+  readonly closed: readonly CfdLeg[][];
+  readonly open: readonly CfdLeg[];
+}
+
+function cyclesOf(legs: readonly CfdLeg[]): Outcome<Cycles> {
   const cycles: CfdLeg[][] = [];
   let open: CfdLeg[] = [];
   let held = 0;
@@ -106,7 +123,7 @@ function cyclesOf(legs: readonly CfdLeg[]): Outcome<CfdLeg[][]> {
       open = [];
     }
   }
-  return { ok: true, value: cycles };
+  return { ok: true, value: { closed: cycles, open } };
 }
 
 function sumOf<T>(rows: readonly T[], value: (row: T) => number): number {
@@ -119,6 +136,7 @@ function distinctJoined(values: readonly string[]): string {
 
 interface CycleContext {
   readonly carry: readonly TaxCfdCarryRow[];
+  readonly dividends: readonly TaxCfdDividendRow[];
   readonly uncoveredDates: ReadonlySet<string>;
   readonly splits: readonly TaxSplitRow[];
 }
@@ -141,6 +159,24 @@ function cycleProblem(cycle: readonly CfdLeg[], closing: readonly CfdLeg[], cont
   return undefined;
 }
 
+// David 2026-12-02 (#2180,
+// https://github.com/dd-jp/samurai-trading-system/issues/2180#issuecomment-7359480164): a CFD's
+// dividend adjustment is part of its disposal, so the row's net carries it, converted at the rate
+// recorded when it was booked
+function dividendGbpOf(rows: readonly TaxCfdDividendRow[]): Outcome<number> {
+  let total = 0;
+  for (const row of rows) {
+    if (row.declared_per_share === null || row.fx_declared_per_gbp === null) {
+      return {
+        ok: false,
+        reason: `dividend on ${row.ex_date} has no declared amount and rate (booked before migration 0107, or declared in two currencies)`,
+      };
+    }
+    total += (row.qty * row.declared_per_share * (1 - row.withholding)) / row.fx_declared_per_gbp;
+  }
+  return { ok: true, value: total };
+}
+
 function disposalOf(cycle: readonly CfdLeg[], context: CycleContext): Outcome<TaxCfdDisposalWire> {
   const first = cycle[0] as CfdLeg;
   const long = first.signedQty > 0;
@@ -153,7 +189,11 @@ function disposalOf(cycle: readonly CfdLeg[], context: CycleContext): Outcome<Ta
   const closeNative = sumOf(closing, (leg) => leg.valueNative);
   const openGbp = sumOf(opening, (leg) => leg.valueGbp);
   const closeGbp = sumOf(closing, (leg) => leg.valueGbp);
-  const carried = context.carry.filter((row) => row.client_order_id === first.fill.client_order_id);
+  const openedBy = (row: { readonly client_order_id: string }) =>
+    row.client_order_id === first.fill.client_order_id;
+  const carried = context.carry.filter(openedBy);
+  const dividend = dividendGbpOf(context.dividends.filter(openedBy));
+  if (!dividend.ok) return dividend;
   const realised = long ? closeGbp - openGbp : openGbp - closeGbp;
   const commission = sumOf(cycle, (leg) => leg.feeGbp);
   const financing = sumOf(carried, (row) => row.financing_gbp);
@@ -179,7 +219,8 @@ function disposalOf(cycle: readonly CfdLeg[], context: CycleContext): Outcome<Ta
       commission_gbp: commission,
       financing_gbp: financing,
       borrow_gbp: borrow,
-      net_gbp: realised - commission - financing - borrow,
+      dividend_gbp: dividend.value,
+      net_gbp: realised - commission - financing - borrow + dividend.value,
       treatment: 'unconfirmed',
     },
   };
@@ -199,6 +240,18 @@ function legsOf(fills: readonly TaxCfdFillRow[], dayRate: DayRate): Outcome<CfdL
   return { ok: true, value: legs };
 }
 
+function orphanDividendOf(
+  cycles: Cycles,
+  dividends: readonly TaxCfdDividendRow[],
+): TaxCfdDividendRow | undefined {
+  const openers = new Set(
+    [...cycles.closed, cycles.open]
+      .flatMap((cycle) => cycle.slice(0, 1))
+      .map((leg) => leg.fill.client_order_id),
+  );
+  return dividends.find((row) => !openers.has(row.client_order_id));
+}
+
 function logPosition(
   fills: readonly TaxCfdFillRow[],
   dayRate: DayRate,
@@ -208,8 +261,12 @@ function logPosition(
   if (!legs.ok) return legs;
   const cycles = cyclesOf(legs.value);
   if (!cycles.ok) return cycles;
+  const orphan = orphanDividendOf(cycles.value, context.dividends);
+  if (orphan !== undefined) {
+    return { ok: false, reason: `dividend on ${orphan.ex_date} joins no position's opening order` };
+  }
   const disposals: TaxCfdDisposalWire[] = [];
-  for (const cycle of cycles.value) {
+  for (const cycle of cycles.value.closed) {
     const disposal = disposalOf(cycle, context);
     if (!disposal.ok) return disposal;
     disposals.push(disposal.value);
@@ -270,6 +327,9 @@ function logInstrument(
   const instrument = (fills[0] as TaxCfdFillRow).instrument;
   return logPosition(fills, dayRate, {
     carry: journal.carry.filter((row) => row.book_id === bookId && row.instrument === instrument),
+    dividends: journal.dividends.filter(
+      (row) => row.book_id === bookId && row.instrument === instrument,
+    ),
     uncoveredDates: uncoveredDatesOf(bookId, journal),
     splits: journal.splits.filter((split) => split.instrument === instrument),
   });
@@ -308,7 +368,13 @@ export function cfdTaxYearsOf(log: CfdTaxLog): number[] {
 export function cfdTaxYearLog(log: CfdTaxLog, year: number): TaxCfdLogWire {
   const rows = log.disposals.filter((disposal) => taxYearOf(disposal.close_date) === year);
   const sum = (
-    field: 'realised_pnl_gbp' | 'commission_gbp' | 'financing_gbp' | 'borrow_gbp' | 'net_gbp',
+    field:
+      | 'realised_pnl_gbp'
+      | 'commission_gbp'
+      | 'financing_gbp'
+      | 'borrow_gbp'
+      | 'dividend_gbp'
+      | 'net_gbp',
   ) => sumOf(rows, (row) => row[field]);
   const heldOutRows: TaxHeldOutWire[] = log.heldOut
     .filter((held) => held.taxYears.includes(year))
@@ -320,6 +386,7 @@ export function cfdTaxYearLog(log: CfdTaxLog, year: number): TaxCfdLogWire {
     commission_gbp: sum('commission_gbp'),
     financing_gbp: sum('financing_gbp'),
     borrow_gbp: sum('borrow_gbp'),
+    dividend_gbp: sum('dividend_gbp'),
     net_gbp: sum('net_gbp'),
     treatment: 'unconfirmed',
   };

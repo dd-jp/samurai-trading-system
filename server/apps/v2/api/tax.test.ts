@@ -8,6 +8,7 @@ import type {
 import { V2_CONTRACT_VERSION } from '../../../../contracts/index.js';
 import type { StoreHandle } from '../../../shared/store/index.js';
 import { migratedMemoryStore } from '../../../shared/store/migrated-template.js';
+import { SqliteCfdDividends } from '../cfd-dividends.js';
 import { Journal } from '../journal/index.js';
 import { PaperBooks } from '../risk/books.js';
 import { CapitalConfigStore } from '../risk/capital-config.js';
@@ -499,15 +500,62 @@ describe('TaxReader CFD log (#1867)', () => {
     expect(lines[0]).toBe(
       'close_date,open_date,instrument,venue,direction,qty,currency,open_price_native,' +
         'close_price_native,open_fx_quote_per_gbp,close_fx_quote_per_gbp,fx_source,open_value_gbp,' +
-        'close_value_gbp,realised_pnl_gbp,commission_gbp,financing_gbp,borrow_gbp,net_gbp,' +
-        'treatment,note',
+        'close_value_gbp,realised_pnl_gbp,commission_gbp,financing_gbp,borrow_gbp,dividend_gbp,' +
+        'net_gbp,treatment,note',
     );
     expect(lines[2]).toBe(
       '2026-07-01,2026-05-01,VOD,saxo_cfd_gbp,long,100,GBP,0.7,0.8,1,1,gbp,70.00,80.00,10.00,2.00,' +
-        '0.28,0.00,7.72,unconfirmed,',
+        '0.28,0.00,0.00,7.72,unconfirmed,',
     );
-    expect(lines[3]).toBe(',,total,,,,,,,,,,,,225.38,3.57,3.36,1.23,217.23,unconfirmed,');
+    expect(lines[3]).toBe(',,total,,,,,,,,,,,,225.38,3.57,3.36,1.23,0.00,217.23,unconfirmed,');
     expect(lines).toHaveLength(5);
+  });
+
+  it('nets each journalled CFD dividend into its disposal and holds out an undeclared one (#2180)', () => {
+    const { store, books } = cfdStore();
+    vodLongAndTslaShort(store, books);
+    const ledger = new SqliteCfdDividends(store.db, clock);
+    const booking = {
+      book_id: 'debate/primary',
+      trading_date: '2026-06-02',
+      per_share_native: 0.02,
+      withholding: 0,
+      fx_quote_per_gbp: 1,
+    } as const;
+    ledger.record({
+      ...booking,
+      instrument: 'VOD',
+      venue: 'saxo_cfd_gbp',
+      client_order_id: 'vod-in',
+      ex_date: '2026-06-01',
+      qty: 100,
+      amount_gbp: 2,
+      declared_per_share: 0.02,
+      declared_currency: 'GBP',
+      fx_declared_per_gbp: 1,
+    });
+    ledger.record({
+      ...booking,
+      instrument: 'TSLA',
+      venue: 'saxo_cfd_usd',
+      client_order_id: 'tsla-in',
+      ex_date: '2026-06-01',
+      qty: -10,
+      amount_gbp: -0.2,
+      declared_per_share: null,
+      declared_currency: null,
+      fx_declared_per_gbp: null,
+    });
+    const reader = new TaxReader(store.db, clock, () => FX);
+    const cfd = reader.read({ year: 2026, format: 'json' }).cfd_disposals;
+    if (cfd.status !== 'fed') throw new Error(`cfd log ${cfd.status}`);
+    expect(cfd.rows.map((row) => [row.instrument, row.dividend_gbp])).toEqual([['VOD', 2]]);
+    expect(cfd.held_out.map((held) => held.instrument)).toEqual(['TSLA']);
+    const total = reader
+      .csv({ year: 2026, format: 'cfd-csv' })
+      .body.split('\n')
+      .find((line) => line.startsWith(',,total'));
+    expect(total).toBe(',,total,,,,,,,,,,,,10.00,2.00,0.28,0.00,2.00,9.72,unconfirmed,');
   });
 
   it('leaves the share-matching log and its CSV byte-identical with CFD fills beside them', () => {
@@ -550,12 +598,13 @@ describe('taxCfdCsv', () => {
       commission_gbp: 0,
       financing_gbp: 0,
       borrow_gbp: 0,
+      dividend_gbp: 0,
       net_gbp: 0,
       treatment: 'unconfirmed',
     });
     expect(body.split('\n').slice(1)).toEqual([
-      ',,TSLA,saxo_cfd_usd,,,,,,,,,,,,,,,,held_out,2 fills held out: no fix',
-      ',,total,,,,,,,,,,,,0.00,0.00,0.00,0.00,0.00,unconfirmed,',
+      ',,TSLA,saxo_cfd_usd,,,,,,,,,,,,,,,,,held_out,2 fills held out: no fix',
+      ',,total,,,,,,,,,,,,0.00,0.00,0.00,0.00,0.00,0.00,unconfirmed,',
       '',
     ]);
   });

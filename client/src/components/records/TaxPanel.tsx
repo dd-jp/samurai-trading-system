@@ -153,6 +153,7 @@ function CfdDisposals({ log }: { log: TaxCfdLogWire }) {
             'Commission',
             'Financing',
             'Borrow',
+            'Dividends',
             'Net',
           ]}
         />
@@ -174,6 +175,7 @@ function CfdDisposals({ log }: { log: TaxCfdLogWire }) {
               <td>{gbp(row.commission_gbp)}</td>
               <td>{gbp(row.financing_gbp)}</td>
               <td>{gbp(row.borrow_gbp)}</td>
+              <td>{gbp(row.dividend_gbp)}</td>
               <td className={row.net_gbp < 0 ? 'warn' : undefined}>{gbp(row.net_gbp)}</td>
             </tr>
           ))}
@@ -188,6 +190,7 @@ function CfdDisposals({ log }: { log: TaxCfdLogWire }) {
             <td>{gbp(log.commission_gbp)}</td>
             <td>{gbp(log.financing_gbp)}</td>
             <td>{gbp(log.borrow_gbp)}</td>
+            <td>{gbp(log.dividend_gbp)}</td>
             <td>{gbp(log.net_gbp)}</td>
           </tr>
         </tbody>

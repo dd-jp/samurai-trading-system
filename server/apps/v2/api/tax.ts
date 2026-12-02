@@ -24,6 +24,7 @@ import {
   cfdTaxYearsOf,
   type TaxCfdBookDayRow,
   type TaxCfdCarryRow,
+  type TaxCfdDividendRow,
   type TaxCfdFillRow,
 } from '../tax-cfd-log.js';
 import {
@@ -66,6 +67,11 @@ const BROKER_CASH_IN_LIEU = `
 const CFD_CARRY = `
   SELECT book_id, trading_date, instrument, client_order_id, financing_gbp, borrow_gbp
   FROM v2_cfd_carry ORDER BY rowid`;
+
+const CFD_DIVIDENDS = `
+  SELECT book_id, instrument, client_order_id, ex_date, qty, withholding, declared_per_share,
+    fx_declared_per_gbp
+  FROM v2_cfd_dividends ORDER BY dividend_id`;
 
 const CFD_BOOK_DAYS = `
   SELECT book_id, trading_date, cfd_financing_accrual_gbp AS financing_gbp,
@@ -154,6 +160,7 @@ const CFD_CSV_COLUMNS = [
   'commission_gbp',
   'financing_gbp',
   'borrow_gbp',
+  'dividend_gbp',
   'net_gbp',
   'treatment',
   'note',
@@ -164,6 +171,7 @@ const CFD_SUMMED_FIELDS = [
   'commission_gbp',
   'financing_gbp',
   'borrow_gbp',
+  'dividend_gbp',
   'net_gbp',
 ] as const;
 
@@ -269,6 +277,7 @@ export class TaxReader {
       {
         fills,
         carry: this.db.prepare(CFD_CARRY).all() as TaxCfdCarryRow[],
+        dividends: this.db.prepare(CFD_DIVIDENDS).all() as TaxCfdDividendRow[],
         bookDays: this.db.prepare(CFD_BOOK_DAYS).all() as TaxCfdBookDayRow[],
         splits,
       },
