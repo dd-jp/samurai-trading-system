@@ -41,6 +41,27 @@ export type { BarRefresh };
 
 const FULL_HISTORY_START = '2016-01-04';
 
+export type KnownHoles = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+// Each hole is already in the committed backfill (#2207), so allowing it on refresh keeps
+// backtest history byte-for-byte; a hole on any other date still refuses
+export const ALPACA_KNOWN_HOLES: KnownHoles = {
+  APTV: {
+    '2017-12-05':
+      'Delphi Automotive became Aptiv and spun off Delphi Technologies; the history before is not chained',
+  },
+  EXE: {
+    '2021-02-10': 'Chesapeake left Chapter 11; the old equity was cancelled and new shares listed',
+  },
+  RTX: {
+    '2020-04-03': 'United Technologies spun off Carrier and Otis and merged with Raytheon',
+  },
+  SW: {
+    '2016-05-16':
+      "another security's bars under the ticker end here; from here the series is WestRock's, Smurfit Westrock since July 2024",
+  },
+};
+
 export const NO_BAR_REFRESH: BarRefresh = {
   run: () => Promise.resolve({ attempted: 0, updated: [], noNewBars: [], failed: [] }),
 };
@@ -51,6 +72,7 @@ export interface BarRefreshOptions {
   readonly tradingDate: string;
   readonly constituents: readonly string[];
   readonly logger: Logger;
+  readonly knownHoles?: KnownHoles;
 }
 
 function assertCalendarFresh(rounded: readonly DailyBar[], tradingDate: string): void {
@@ -68,7 +90,7 @@ async function refreshOne(
 ): Promise<BarRefreshSymbolResult | undefined> {
   const pulled = await pullSymbol(options.api, symbol, FULL_HISTORY_START, options.tradingDate);
   if (pulled === undefined) return undefined;
-  const hygiene = applyBarHygiene(symbol, pulled.bars, { fetchDate: options.tradingDate });
+  const hygiene = hygieneWithKnownHoles(symbol, pulled.bars, options);
   if (hygiene.bars.length === 0) return undefined;
   const rounded = roundPrices(hygiene.bars);
   if (existing !== undefined) assertNoShrink(symbol, existing, rounded);
@@ -78,6 +100,26 @@ async function refreshOne(
   warnIfQuarantined(symbol, quarantined, options.logger);
   if (symbol === CALENDAR_REFERENCE) assertCalendarFresh(bars, options.tradingDate);
   return { symbol, bars: bars.length, unitBreaks: hygiene.report.unit_breaks.length };
+}
+
+function hygieneWithKnownHoles(
+  symbol: string,
+  bars: readonly DailyBar[],
+  options: BarRefreshOptions,
+): ReturnType<typeof applyBarHygiene> {
+  const known = (options.knownHoles ?? ALPACA_KNOWN_HOLES)[symbol];
+  if (known === undefined) return applyBarHygiene(symbol, bars, { fetchDate: options.tradingDate });
+  const hygiene = applyBarHygiene(symbol, bars, {
+    fetchDate: options.tradingDate,
+    allowHolesReason: Object.values(known).join('; '),
+  });
+  const unknown = hygiene.report.holes.find(({ date }) => known[date] === undefined);
+  if (unknown !== undefined) {
+    throw new Error(
+      `${symbol}: close/close ratio ×${unknown.ratio.toFixed(3)} on ${unknown.date} is not one of its known holes — a data hole; refuse to write`,
+    );
+  }
+  return hygiene;
 }
 
 // SPY's bars are the session calendar for every US name, so quarantining a recent SPY bar
@@ -149,11 +191,13 @@ export async function refreshAlpacaBars(options: BarRefreshOptions): Promise<Bar
     recordOutcome(outcome, buckets, options.logger);
   }
 
+  const members = new Set([CALENDAR_REFERENCE, ...options.constituents]);
+  const outside = buckets.failed.filter(({ symbol }) => !members.has(symbol)).length;
   logRefresh(
     options.logger,
     'info',
     'v2_bar_refresh_summary',
-    `refreshed ${buckets.updated.length}/${ordered.length} symbols, ${buckets.noNewBars.length} unchanged, ${buckets.failed.length} failed`,
+    `refreshed ${buckets.updated.length}/${ordered.length} symbols, ${buckets.noNewBars.length} unchanged, ${buckets.failed.length} failed (${outside} outside the constituents)`,
   );
   return { attempted: ordered.length, ...buckets };
 }
