@@ -38,6 +38,7 @@ export interface Arm2SleeveDeps {
   readonly clock: Clock;
   readonly lseLegRefusal?: string | undefined;
   readonly ukStocks?: ((tradingDate: string) => readonly string[]) | undefined;
+  readonly stopAtrMultiple?: number | undefined;
 }
 
 async function decideOne(
@@ -70,7 +71,7 @@ async function decideOne(
     sideRoute(deps.router, symbol, venue, context.tradingDate),
   );
   const { action, reason } = routed;
-  const stop = stopFor(action, read);
+  const stop = stopFor(action, read, deps.stopAtrMultiple);
   return {
     sleeve_id: ARM2_SLEEVE_ID,
     instrument: symbol,

@@ -111,12 +111,14 @@ export interface BacktestSimulation {
   readonly trials: readonly (TrialSeries & { readonly sleeve: string })[];
   readonly benchmark: BookSeries;
   readonly trialsShare: number;
+  readonly configs: readonly TrialConfig[];
 }
 
-export interface BacktestResult extends Omit<BacktestSimulation, 'trialsShare'> {
+export interface BacktestResult extends Omit<BacktestSimulation, 'trialsShare' | 'configs'> {
   readonly verdict: BacktestVerdict;
 }
 
+export const BACKTEST_LOSS_CAP_GBP = 1_500;
 const MAX_SESSION_GAP_CALENDAR_DAYS = 5;
 
 export function fencedMarket(market: MarketData, today: () => string): MarketData {
@@ -704,8 +706,8 @@ export async function simulateBacktest(input: SimulationInput): Promise<Backtest
   if (input.shiftCanary !== undefined || input.randomCanary !== undefined) {
     throw new Error('backtest: a simulation takes no canary; the canaries bind candidates only');
   }
-  const { dates, trials, benchmark, trialsShare } = await simulateRecorded(input);
-  return { dates, trials, benchmark, trialsShare };
+  const { dates, trials, benchmark, trialsShare, configs } = await simulateRecorded(input);
+  return { dates, trials, benchmark, trialsShare, configs };
 }
 
 export async function runBacktest(input: BacktestInput): Promise<BacktestResult> {

@@ -600,6 +600,30 @@ const CASES: readonly Case[] = [
     ],
   },
   {
+    table: 'v2_retune_runs',
+    seed: `INSERT INTO v2_trials (trial, candidate, config_hash, config, source, recorded_at)
+        VALUES (1, 'debate-retune', 'h', '{}', 'v2', 't');
+      INSERT INTO v2_retune_runs (band, as_of, settled_trades, grid, selected, counted_trial,
+          recorded_at)
+        VALUES (1, '2026-12-02', 25, '[]', 'arm2-retune-stopAtrMultiple-up', 1, 't');`,
+    attacks: [
+      {
+        name: 'same band',
+        outcome: 'refused',
+        sql: `INSERT OR REPLACE INTO v2_retune_runs (band, as_of, settled_trades, grid, selected,
+            counted_trial, recorded_at)
+          VALUES (1, '2026-12-03', 26, '[]', 'arm2-retune-stopAtrMultiple-down', 1, 't')`,
+      },
+      {
+        name: 'same band, ignored',
+        outcome: 'refused',
+        sql: `INSERT OR IGNORE INTO v2_retune_runs (band, as_of, settled_trades, grid, selected,
+            counted_trial, recorded_at)
+          VALUES (1, '2026-12-03', 26, '[]', 'arm2-retune-stopAtrMultiple-down', 1, 't')`,
+      },
+    ],
+  },
+  {
     table: 'v2_decision_outcomes',
     seed: `INSERT INTO v2_books (book_id, sleeve_id, variant, start_capital_gbp, cash_gbp, created_at)
         VALUES ('debate/primary', 'debate', 'primary', 1000, 1000, 't');
