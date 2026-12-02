@@ -117,6 +117,7 @@ export interface BacktestResult extends Omit<BacktestSimulation, 'trialsShare' |
   readonly verdict: BacktestVerdict;
 }
 
+export const BACKTEST_LOSS_CAP_GBP = 1_500;
 const MAX_SESSION_GAP_CALENDAR_DAYS = 5;
 
 export function fencedMarket(market: MarketData, today: () => string): MarketData {

@@ -1,8 +1,13 @@
 import type { MarketData, SleeveSizing } from '../../../contracts/index.js';
 import type { Clock, Logger } from '../../shared/index.js';
 import { openSharedStore, type StoreHandle, toStoredTimestamp } from '../../shared/store/index.js';
-import { type Arm2BacktestDeps, arm2BacktestSleeve } from './arm2-backtest.js';
-import { simulateBacktest } from './backtest.js';
+import {
+  type Arm2BacktestDeps,
+  arm2BacktestSleeve,
+  VOL_TARGET_TRIAL_FOLDS,
+  VOL_TARGET_TRIAL_START_CAPITAL_GBP,
+} from './arm2-backtest.js';
+import { BACKTEST_LOSS_CAP_GBP, simulateBacktest } from './backtest.js';
 import { type BacktestVerdict, backtestVerdict } from './backtest-verdict.js';
 import { CALENDAR_REFERENCE } from './data/index.js';
 import { settledTradesBefore, unsettledClosesBefore } from './lesson-buckets.js';
@@ -23,11 +28,8 @@ export const DEBATE_RETUNE_COUNTED_BOOK_ID = `${DEBATE_SLEEVE_ID}/primary`;
 // G11 ruling 2 (#1717): every further 25 closed debate trades
 const RETUNE_CADENCE_TRADES = 25;
 // David 2026-12-02 (#1750 Q1): arm 2's no-LLM backtest window, ending the day before the locked
-// holdout. Start capital, loss cap and folds are the vol-target trial's on the same arm
+// holdout
 export const DEBATE_RETUNE_WINDOW: RetuneWindow = { from: '2016-01-04', to: '2025-09-24' };
-const RETUNE_START_CAPITAL_GBP = 10_000;
-const RETUNE_LOSS_CAP_GBP = 1_500;
-const RETUNE_FOLDS = 16;
 
 export interface RetuneWindow {
   readonly from: string;
@@ -184,13 +186,13 @@ async function rankRetunes(
       },
       from: window.from,
       to: window.to,
-      startCapitalGbp: RETUNE_START_CAPITAL_GBP,
-      lossCapGbp: RETUNE_LOSS_CAP_GBP,
+      startCapitalGbp: VOL_TARGET_TRIAL_START_CAPITAL_GBP,
+      lossCapGbp: BACKTEST_LOSS_CAP_GBP,
       market: run.market,
       halfSpreadBps: run.halfSpreadBps,
       ledger: new TrialLedger(scratch, clock, { entries: [] }),
       logger: run.logger,
-      folds: RETUNE_FOLDS,
+      folds: VOL_TARGET_TRIAL_FOLDS,
       embargo,
       calendarReference: CALENDAR_REFERENCE,
       cfdCatalogues: run.arms.cfdCatalogues,
@@ -200,8 +202,8 @@ async function rankRetunes(
       trials: simulation.trials,
       benchmark: simulation.benchmark,
       trialsCounted,
-      lossCapGbp: RETUNE_LOSS_CAP_GBP * simulation.trialsShare,
-      folds: RETUNE_FOLDS,
+      lossCapGbp: BACKTEST_LOSS_CAP_GBP * simulation.trialsShare,
+      folds: VOL_TARGET_TRIAL_FOLDS,
       embargo,
     });
     const index = simulation.trials.findIndex((trial) => trial.trial === verdict.selectedTrial);

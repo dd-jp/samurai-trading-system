@@ -45,6 +45,7 @@ import {
   type BacktestResult,
   type BacktestSimulation,
   type BacktestTrial,
+  BACKTEST_LOSS_CAP_GBP,
   backtestSessions,
   runBacktest,
   simulateBacktest,
@@ -137,7 +138,6 @@ import { type VolTargetVerdict, volTargetVerdict } from './vol-target-verdict.js
 const BACKTEST_START_CAPITAL_GBP = 2_000;
 // #1785 candidate 3 ruling (d), 2026-10-02: the £10,000 paper start capital of 2026-09-30
 const VOL_TARGET_INDEX_START_CAPITAL_GBP = 10_000;
-const BACKTEST_LOSS_CAP_GBP = 1_500;
 const WALK_FORWARD_FOLDS = 16;
 const COST_STRESS_MULTIPLE = 2;
 const MINBTL_EXPECTED_ANNUAL_SHARPE = 0.6;
