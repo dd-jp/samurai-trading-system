@@ -115,7 +115,7 @@ Under ruling (a) of 2026-10-02 the whole-ledger count is checked against the lim
 
 ## Holdability
 
-Measured on 2026-12-02 against the Mac's Parquet bar store (Alpaca venue, read-only), the constituents file and the BoE GBP/USD file. On each of 38 dates (the first session of each quarter from 2016-07-01 to 2025-07-01, plus 2025-09-24), the point-in-time top 300 came from `liquidityCore`. For each name, ATR(20) and price came from `baseRead` on the 40 bars before the date, converted at the year-start fix, and `positionSizeShares` was called with £7,000 equity, no macro-day cut and no volume cap. A name counts as holdable at one whole share or more.
+Measured by `docs/research/81-pead-holdability-probe.mts` on 2026-12-02 against the Mac's Parquet bar store (Alpaca venue, read-only), the constituents file and the BoE GBP/USD file. On each of 38 dates (the first session of each quarter from 2016-07-01 to 2025-07-01, plus 2025-09-24), the point-in-time top 300 came from `liquidityCore`. For each name, ATR(20) and price came from `baseRead` on the 40 bars before the date, converted at the year-start fix, and `positionSizeShares` was called with £7,000 equity, no macro-day cut and no volume cap. A name counts as holdable at one whole share or more.
 
 | Risk / stop | Min | Median | Max | 2025-09-24 |
 | --- | --- | --- | --- | --- |
