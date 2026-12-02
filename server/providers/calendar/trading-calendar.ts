@@ -361,13 +361,28 @@ export const LSE_HOLIDAYS = new Set([
   '2028-08-28',
   '2028-12-25',
   '2028-12-26',
+  '2029-01-01',
+  '2029-03-30',
+  '2029-04-02',
+  '2029-05-07',
+  '2029-05-28',
+  '2029-08-27',
+  '2029-12-25',
+  '2029-12-26',
 ]);
 
-export const LSE_HOLIDAYS_CHECKED_THROUGH = '2028-12-31';
+export const LSE_HOLIDAYS_CHECKED_THROUGH = '2029-12-31';
 
-export const LSE_HALF_DAYS = new Set(['2026-12-24', '2026-12-31', '2027-12-24', '2027-12-31']);
+export const LSE_HALF_DAYS = new Set([
+  '2026-12-24',
+  '2026-12-31',
+  '2027-12-24',
+  '2027-12-31',
+  '2029-12-24',
+  '2029-12-31',
+]);
 
-export const LSE_HALF_DAYS_CHECKED_THROUGH = '2028-12-31';
+export const LSE_HALF_DAYS_CHECKED_THROUGH = '2029-12-31';
 
 export function earlierOf(a: string, b: string): string {
   return a < b ? a : b;

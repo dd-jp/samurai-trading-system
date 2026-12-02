@@ -40,7 +40,8 @@ describe('sessionDay', () => {
     expect(sessionDay('us', '2028-01-04')).toBe('uncovered');
     expect(sessionDay('lse', '2028-01-04')).toBe('open');
     expect(sessionDay('lse', '2028-12-29')).toBe('open');
-    expect(sessionDay('lse', '2029-01-02')).toBe('uncovered');
+    expect(sessionDay('lse', '2029-12-28')).toBe('open');
+    expect(sessionDay('lse', '2030-01-02')).toBe('uncovered');
   });
 
   it('still reads a weekend past both tables as closed', () => {
