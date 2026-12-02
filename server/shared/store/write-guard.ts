@@ -103,6 +103,7 @@ export const STAGE_OWNED_TABLES: Record<StoreOwnerStage, readonly string[]> = {
     'v2_exposure_reports',
     'v2_lesson_buckets',
     'v2_lessons',
+    'v2_retune_runs',
   ],
   verdict: ['verdict_log'],
 };

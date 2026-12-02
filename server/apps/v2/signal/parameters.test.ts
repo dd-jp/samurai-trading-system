@@ -301,8 +301,21 @@ describe('parameters', () => {
     });
   });
 
-  it('allows CFD routes to the debate sleeve and arm 2 only (doc 66 (f), #1858, #2105, #2143)', () => {
-    expect(CFD_SLEEVE_IDS).toEqual(['debate', 'arm2', 'arm2-vol-target', 'arm2-uk-pool']);
+  it('allows CFD routes to the debate sleeve and arm 2 only (doc 66 (f), #1858, #2105, #2143, #1750)', () => {
+    expect(CFD_SLEEVE_IDS).toEqual([
+      'debate',
+      'arm2',
+      'arm2-vol-target',
+      'arm2-uk-pool',
+      'arm2-retune-stopAtrMultiple-down',
+      'arm2-retune-stopAtrMultiple-up',
+      'arm2-retune-targetAtrMultiple-down',
+      'arm2-retune-targetAtrMultiple-up',
+      'arm2-retune-timeStopTradingDays-down',
+      'arm2-retune-timeStopTradingDays-up',
+      'arm2-retune-riskFraction-down',
+      'arm2-retune-riskFraction-up',
+    ]);
     for (const cfdFree of [
       SIGNALS_SLEEVE_ID,
       CROSS_ASSET_TREND_CANDIDATE_ID,

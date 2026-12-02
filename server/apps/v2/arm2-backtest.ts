@@ -1,4 +1,4 @@
-import type { Sleeve, SleeveSpec } from '../../../contracts/index.js';
+import type { Sleeve, SleeveSizing, SleeveSpec } from '../../../contracts/index.js';
 import { SimulatedClock } from '../../shared/index.js';
 import { type BacktestTrial, type SleeveFactory, UK_STOCK_CFD_OPEN } from './backtest.js';
 import {
@@ -69,9 +69,14 @@ function datedCfdRouter(archive: CfdCatalogueArchive, deps: Arm2BacktestDeps): V
     : createAssumedBeforeArchiveRouter(archive, today, routing);
 }
 
-export function arm2BacktestSleeve(deps: Arm2BacktestDeps, id: string): SleeveFactory {
+export function arm2BacktestSleeve(
+  deps: Arm2BacktestDeps,
+  id: string,
+  sizing: SleeveSizing = ARM2_BACKTEST_SPEC.sizing,
+): SleeveFactory {
   const { bars, constituents, cfdCatalogues, ukStocks } = deps;
   const router = cfdCatalogues === undefined ? undefined : datedCfdRouter(cfdCatalogues, deps);
+  const spec: SleeveSpec = { ...ARM2_BACKTEST_SPEC, sizing };
   return (market): Sleeve => {
     // The clock only stamps the technical view, which neither the inputs hash nor sizing reads
     const clock = new SimulatedClock(new Date(0));
@@ -83,10 +88,11 @@ export function arm2BacktestSleeve(deps: Arm2BacktestDeps, id: string): SleeveFa
       venueFor: venueOf,
       market,
       clock,
+      stopAtrMultiple: sizing.stopAtrMultiple,
     });
     return {
       id,
-      spec: ARM2_BACKTEST_SPEC,
+      spec,
       universe: (context) => inner.universe(context),
       decide: async (context, instruments) => {
         const output = await inner.decide(context, instruments);

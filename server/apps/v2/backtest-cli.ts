@@ -41,6 +41,7 @@ import {
   ukPoolCatalogue,
 } from './arm2-uk-pool.js';
 import {
+  BACKTEST_LOSS_CAP_GBP,
   type BacktestInput,
   type BacktestResult,
   type BacktestSimulation,
@@ -137,7 +138,6 @@ import { type VolTargetVerdict, volTargetVerdict } from './vol-target-verdict.js
 const BACKTEST_START_CAPITAL_GBP = 2_000;
 // #1785 candidate 3 ruling (d), 2026-10-02: the £10,000 paper start capital of 2026-09-30
 const VOL_TARGET_INDEX_START_CAPITAL_GBP = 10_000;
-const BACKTEST_LOSS_CAP_GBP = 1_500;
 const WALK_FORWARD_FOLDS = 16;
 const COST_STRESS_MULTIPLE = 2;
 const MINBTL_EXPECTED_ANNUAL_SHARPE = 0.6;
@@ -348,15 +348,16 @@ export async function runCrossAssetTrendAgainst(
   );
 }
 
-interface ResearchRun {
+export interface ResearchRun {
   readonly market: MarketData;
   readonly bars: BarsSource;
   readonly halfSpreadBps: (instrument: string) => number;
   readonly research: ResearchLogs;
   readonly options: ResolvedCliOptions;
+  readonly store: StoreHandle;
 }
 
-async function withResearchLedger<T>(
+export async function withResearchLedger<T>(
   cliOptions: BacktestCliOptions,
   run: (research: ResearchRun) => Promise<T>,
 ): Promise<T> {
@@ -370,7 +371,7 @@ async function withResearchLedger<T>(
       ledger: new TrialLedger(db, clock, sessionBLedger()),
       canaries: new CanaryLog(db, clock),
     };
-    return await run({ market, bars, halfSpreadBps, research, options });
+    return await run({ market, bars, halfSpreadBps, research, options, store: db });
   } finally {
     db.close();
   }
@@ -420,7 +421,7 @@ export async function runMeanReversionAgainst(
   );
 }
 
-function constituentsReader(path: string): (tradingDate: string) => readonly string[] {
+export function constituentsReader(path: string): (tradingDate: string) => readonly string[] {
   const csv = readFileSync(path, 'utf8');
   return (tradingDate) => currentConstituents(csv, tradingDate);
 }

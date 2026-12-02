@@ -4,6 +4,7 @@ import type {
   CfdCosts,
   CfdFinancingModel,
   CfdSpreadModel,
+  SleeveSizing,
   SleeveSpec,
 } from '../../../../contracts/index.js';
 import { digest } from '../../../shared/index.js';
@@ -147,6 +148,9 @@ export const VOL_TARGET_SIZING = unset<VolTargetSizing>('VOL_TARGET_SIZING', '#1
 // David 2026-10-18 (#2143): phase 2 sets it once CFD dividend cash is modelled. No cycle reads it,
 // so it stays out of DECLARED_PARAMETERS, whose unset members smoke expects every cycle to refuse
 export const ARM2_UK_POOL_RUN_READY = unset<boolean>('ARM2_UK_POOL_RUN_READY', '#2143');
+// David 2026-12-02 (#1750 Q1): the retune driver records no counted trial until this is set. No
+// cycle reads it, so it stays out of DECLARED_PARAMETERS for the reason ARM2_UK_POOL_RUN_READY does
+export const DEBATE_RETUNE_RUN_READY = unset<boolean>('DEBATE_RETUNE_RUN_READY', '#1750');
 
 export function declaredVolTarget(
   parameter: Parameter<VolTargetSizing> = VOL_TARGET_SIZING,
@@ -218,6 +222,44 @@ const DEBATE_ADV_WINDOW_BARS = 20;
 const DEBATE_CAPITAL_SHARE = 0.3;
 
 export const DEBATE_SLEEVE_ID = 'debate';
+
+export type RetunedSizing = keyof Pick<
+  SleeveSizing,
+  'stopAtrMultiple' | 'targetAtrMultiple' | 'timeStopTradingDays' | 'riskFraction'
+>;
+
+// #1750 Q1: one step either side of each value, one parameter at a time. The steps are in each
+// trial's hash through its spec, so changing one is a new counted trial
+export const DEBATE_RETUNE_STEPS: Readonly<Record<RetunedSizing, number>> = {
+  stopAtrMultiple: 0.5,
+  targetAtrMultiple: 1,
+  timeStopTradingDays: 5,
+  riskFraction: 0.001,
+};
+
+export interface RetunePoint {
+  readonly sleeveId: string;
+  readonly parameter: RetunedSizing;
+  readonly value: number;
+  readonly sizing: SleeveSizing;
+}
+
+export function debateRetuneGrid(
+  base: SleeveSizing = DEBATE_SLEEVE_SPEC.sizing,
+  steps: Readonly<Record<RetunedSizing, number>> = DEBATE_RETUNE_STEPS,
+): RetunePoint[] {
+  return (Object.keys(steps) as RetunedSizing[]).flatMap((parameter) =>
+    (['down', 'up'] as const).map((side) => {
+      const value = base[parameter] + (side === 'up' ? steps[parameter] : -steps[parameter]);
+      return {
+        sleeveId: `arm2-retune-${parameter}-${side}`,
+        parameter,
+        value,
+        sizing: { ...base, [parameter]: value },
+      };
+    }),
+  );
+}
 
 export const DEBATE_SLEEVE_SPEC: SleeveSpec = {
   capitalShare: DEBATE_CAPITAL_SHARE,
@@ -291,13 +333,14 @@ export const SIGNALS_SLEEVE_SPEC: SleeveSpec = {
 
 // doc 66 (f), #1858: the rules-based candidates and the signals sleeve stay CFD-free. David
 // 2026-10-11 (#2105): the vol-target trial arm counts as arm 2, so it shorts as its baseline does;
-// the UK-pool rerun is arm 2's own counted trial (David 2026-10-15, #2143 (f)). Neither trial id
-// is registered outside the backtest
+// the UK-pool rerun is arm 2's own counted trial (David 2026-10-15, #2143 (f)); #1750's retunes are
+// tested on arm 2 as its proxy. No trial id is registered outside the backtest
 export const CFD_SLEEVE_IDS: readonly string[] = [
   DEBATE_SLEEVE_ID,
   ARM2_SLEEVE_ID,
   VOL_TARGET_TRIAL_SLEEVE_ID,
   ARM2_UK_POOL_SLEEVE_ID,
+  ...debateRetuneGrid().map(({ sleeveId }) => sleeveId),
 ];
 
 // A sleeve missing here is a build gap, not a trading-state check
@@ -335,6 +378,12 @@ function digestOf(
     );
   }
   return pinDigest(variant === 'no-veto' ? [] : pins);
+}
+
+// #1750 Q1, as #2148's lessons book: a retuned book runs the debate's pins under other exits, so
+// its digest carries the sizing and its G1 count starts from zero
+export function retuneBookPinDigest(sizing: SleeveSizing): string {
+  return digest({ pins: pinDigest(ALL_PINS), sizing }).slice(0, 16);
 }
 
 export function bookPinDigest(sleeveId: string, variant: string): string | undefined {
