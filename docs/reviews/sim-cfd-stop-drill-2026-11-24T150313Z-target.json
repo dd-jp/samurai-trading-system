@@ -1,0 +1,1180 @@
+{
+  "drill": "sim-cfd-stop-drill",
+  "mode": "target",
+  "refs": ["#1400", "#1916", "#1914", "#2107"],
+  "gateway": "https://gateway.saxobank.com/sim/openapi",
+  "startedAt": "2026-11-24T15:03:13.431Z",
+  "instruments": [
+    {
+      "symbol": "AAPL:xnas",
+      "assetType": "CfdOnStock",
+      "outcome": "passed",
+      "uic": 211,
+      "supportedOrderTypes": [
+        "StopLimit",
+        "StopIfTraded",
+        "TrailingStopIfTraded",
+        "Limit",
+        "Market"
+      ],
+      "orderDistances": {
+        "EntryDefaultDistance": 2,
+        "EntryDefaultDistanceType": "Percentage",
+        "LimitDefaultDistance": 0,
+        "LimitDefaultDistanceType": "Percentage",
+        "StopLimitDefaultDistance": 5,
+        "StopLimitDefaultDistanceType": "Pips",
+        "StopLossDefaultDistance": 2,
+        "StopLossDefaultDistanceType": "Percentage",
+        "StopLossDefaultEnabled": false,
+        "StopLossDefaultOrderType": "Stop",
+        "TakeProfitDefaultDistance": 2,
+        "TakeProfitDefaultDistanceType": "Percentage",
+        "TakeProfitDefaultEnabled": false
+      },
+      "quote": {
+        "bid": 352.68,
+        "ask": 352.76,
+        "isMarketOpen": true,
+        "shortTradeDisabled": false,
+        "delayedByMinutes": 15
+      },
+      "amount": 1,
+      "stop": {
+        "placedPrice": 388.04,
+        "orderId": "5042033223",
+        "rest": {
+          "orderId": "5042033223",
+          "uic": 211,
+          "assetType": "CfdOnStock",
+          "openOrderType": "StopIfTraded",
+          "status": "Working",
+          "buySell": "Buy",
+          "amount": 1,
+          "price": 388.04,
+          "orderRelation": "Oco",
+          "observedAt": "2026-11-24T15:03:14.812Z"
+        }
+      },
+      "targetPrice": 317.41,
+      "entry": {
+        "orderId": "5042033221",
+        "externalReference": "drill-1795532593431-211",
+        "placedAt": "2026-11-24T15:03:14.610Z",
+        "relatedOrderIds": ["5042033222", "5042033223"],
+        "fillPrice": 352.93,
+        "filledAt": "2026-11-24T15:03:14.702Z"
+      },
+      "target": {
+        "orderId": "5042033222",
+        "rest": {
+          "orderId": "5042033222",
+          "uic": 211,
+          "assetType": "CfdOnStock",
+          "openOrderType": "Limit",
+          "status": "Working",
+          "buySell": "Buy",
+          "amount": 1,
+          "price": 317.41,
+          "orderRelation": "Oco",
+          "observedAt": "2026-11-24T15:03:14.991Z"
+        },
+        "amendAttempts": [
+          {
+            "price": 354.7,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 336.05,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 345.37,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 350.03,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 352.36,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 353.53,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 352.94,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 352.65,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033222"
+            }
+          },
+          {
+            "price": 352.79,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033222"
+            }
+          }
+        ],
+        "filledAt": "2026-11-24T15:07:36.602000Z",
+        "fillStatus": "FinalFill",
+        "fillPrice": 352.58
+      },
+      "positionClosedAfterTrigger": true,
+      "sibling": {
+        "orderId": "5042033223",
+        "goneBeforeCleanup": true,
+        "statuses": ["Placed", "Cancelled", "Cancelled"]
+      }
+    },
+    {
+      "symbol": "ISF:xlon",
+      "assetType": "CfdOnEtf",
+      "outcome": "passed",
+      "uic": 4361,
+      "supportedOrderTypes": [
+        "Market",
+        "Limit",
+        "StopIfTraded",
+        "TrailingStopIfTraded",
+        "StopLimit"
+      ],
+      "orderDistances": {
+        "EntryDefaultDistance": 2,
+        "EntryDefaultDistanceType": "Percentage",
+        "LimitDefaultDistance": 0,
+        "LimitDefaultDistanceType": "Percentage",
+        "StopLimitDefaultDistance": 5,
+        "StopLimitDefaultDistanceType": "Pips",
+        "StopLossDefaultDistance": 2,
+        "StopLossDefaultDistanceType": "Percentage",
+        "StopLossDefaultEnabled": false,
+        "StopLossDefaultOrderType": "Stop",
+        "TakeProfitDefaultDistance": 2,
+        "TakeProfitDefaultDistanceType": "Percentage",
+        "TakeProfitDefaultEnabled": false
+      },
+      "quote": {
+        "bid": 1024.8,
+        "ask": 1025.2,
+        "isMarketOpen": true,
+        "shortTradeDisabled": false,
+        "delayedByMinutes": 15
+      },
+      "amount": 1,
+      "stop": {
+        "placedPrice": 1127.8,
+        "orderId": "5042033345",
+        "rest": {
+          "orderId": "5042033345",
+          "uic": 4361,
+          "assetType": "CfdOnEtf",
+          "openOrderType": "StopIfTraded",
+          "status": "Working",
+          "buySell": "Buy",
+          "amount": 1,
+          "price": 1127.8,
+          "orderRelation": "Oco",
+          "observedAt": "2026-11-24T15:07:38.486Z"
+        }
+      },
+      "targetPrice": 922.2,
+      "entry": {
+        "orderId": "5042033343",
+        "externalReference": "drill-1795532593431-4361",
+        "placedAt": "2026-11-24T15:07:38.311Z",
+        "relatedOrderIds": ["5042033344", "5042033345"],
+        "fillPrice": 1023,
+        "filledAt": "2026-11-24T15:07:38.397Z"
+      },
+      "target": {
+        "orderId": "5042033344",
+        "rest": {
+          "orderId": "5042033344",
+          "uic": 4361,
+          "assetType": "CfdOnEtf",
+          "openOrderType": "Limit",
+          "status": "Working",
+          "buySell": "Buy",
+          "amount": 1,
+          "price": 922.2,
+          "orderRelation": "Oco",
+          "observedAt": "2026-11-24T15:07:38.609Z"
+        },
+        "amendAttempts": [
+          {
+            "price": 1028.2,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 975.2,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1001.6,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1014.8,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1021.4,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1024.8,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1023,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1023.8,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1023.4,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1023.6,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033344"
+            }
+          },
+          {
+            "price": 1024.2,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033344"
+            }
+          }
+        ],
+        "filledAt": "2026-11-24T15:13:22.192000Z",
+        "fillStatus": "FinalFill",
+        "fillPrice": 1023.6
+      },
+      "positionClosedAfterTrigger": true,
+      "sibling": {
+        "orderId": "5042033345",
+        "goneBeforeCleanup": true,
+        "statuses": ["Placed", "Cancelled", "Cancelled"]
+      }
+    },
+    {
+      "symbol": "RR:xlon",
+      "assetType": "CfdOnStock",
+      "side": "long",
+      "outcome": "passed",
+      "uic": 878,
+      "supportedOrderTypes": [
+        "StopLimit",
+        "StopIfTraded",
+        "TrailingStopIfTraded",
+        "Limit",
+        "Market"
+      ],
+      "orderDistances": {
+        "EntryDefaultDistance": 2,
+        "EntryDefaultDistanceType": "Percentage",
+        "LimitDefaultDistance": 0,
+        "LimitDefaultDistanceType": "Percentage",
+        "StopLimitDefaultDistance": 5,
+        "StopLimitDefaultDistanceType": "Pips",
+        "StopLossDefaultDistance": 2,
+        "StopLossDefaultDistanceType": "Percentage",
+        "StopLossDefaultEnabled": false,
+        "StopLossDefaultOrderType": "Stop",
+        "TakeProfitDefaultDistance": 2,
+        "TakeProfitDefaultDistanceType": "Percentage",
+        "TakeProfitDefaultEnabled": false
+      },
+      "quote": {
+        "bid": 1315.6,
+        "ask": 1316,
+        "isMarketOpen": true,
+        "shortTradeDisabled": false,
+        "delayedByMinutes": 15
+      },
+      "amount": 1,
+      "stop": {
+        "placedPrice": 1184,
+        "orderId": "5042033373",
+        "rest": {
+          "orderId": "5042033373",
+          "uic": 878,
+          "assetType": "CfdOnStock",
+          "openOrderType": "StopIfTraded",
+          "status": "Working",
+          "buySell": "Sell",
+          "amount": 1,
+          "price": 1184,
+          "orderRelation": "Oco",
+          "observedAt": "2026-11-24T15:13:24.309Z"
+        }
+      },
+      "targetPrice": 1447.6,
+      "entry": {
+        "orderId": "5042033371",
+        "externalReference": "drill-1795532593431-878",
+        "placedAt": "2026-11-24T15:13:24.116Z",
+        "relatedOrderIds": ["5042033372", "5042033373"],
+        "fillPrice": 1315.2,
+        "filledAt": "2026-11-24T15:13:24.209Z"
+      },
+      "target": {
+        "orderId": "5042033372",
+        "rest": {
+          "orderId": "5042033372",
+          "uic": 878,
+          "assetType": "CfdOnStock",
+          "openOrderType": "Limit",
+          "status": "Working",
+          "buySell": "Sell",
+          "amount": 1,
+          "price": 1447.6,
+          "orderRelation": "Oco",
+          "observedAt": "2026-11-24T15:13:24.375Z"
+        },
+        "amendAttempts": [
+          {
+            "price": 1308.6,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1378.2,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1343.4,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1326,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1317.4,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1313,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1315.2,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1314.2,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1313.6,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1313.4,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1313.2,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1312.4,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1311,
+            "status": 400,
+            "body": {
+              "ErrorInfo": {
+                "ErrorCode": "OnWrongSideOfMarket",
+                "Message": "Price is on wrong side of market"
+              },
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1311.8,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          },
+          {
+            "price": 1311.4,
+            "status": 200,
+            "body": {
+              "OrderId": "5042033372"
+            }
+          }
+        ],
+        "filledAt": "2026-11-24T15:20:43.608000Z",
+        "fillStatus": "FinalFill",
+        "fillPrice": 1311.8
+      },
+      "positionClosedAfterTrigger": true,
+      "sibling": {
+        "orderId": "5042033373",
+        "goneBeforeCleanup": true,
+        "statuses": ["Placed", "Cancelled", "Cancelled"]
+      }
+    }
+  ],
+  "cleanup": {
+    "cancelled": [],
+    "flattened": [],
+    "errors": []
+  },
+  "steps": [
+    {
+      "at": "2026-11-24T15:03:13.687Z",
+      "code": "drill_trial_account_confirmed"
+    },
+    {
+      "at": "2026-11-24T15:03:13.882Z",
+      "code": "drill_instrument_started",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "assetType": "CfdOnStock"
+      }
+    },
+    {
+      "at": "2026-11-24T15:03:14.609Z",
+      "code": "drill_entry_placed",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "status": 200,
+        "body": {
+          "ExternalReference": "drill-1795532593431-211",
+          "OrderId": "5042033221",
+          "Orders": [
+            {
+              "ExternalReference": "drill-1795532593431-211:target",
+              "OrderId": "5042033222"
+            },
+            {
+              "ExternalReference": "drill-1795532593431-211:stop",
+              "OrderId": "5042033223"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:03:14.702Z",
+      "code": "drill_entry_filled",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 352.93
+      }
+    },
+    {
+      "at": "2026-11-24T15:03:14.812Z",
+      "code": "drill_stop_resting",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "order": {
+          "orderId": "5042033223",
+          "uic": 211,
+          "assetType": "CfdOnStock",
+          "openOrderType": "StopIfTraded",
+          "status": "Working",
+          "buySell": "Buy",
+          "amount": 1,
+          "price": 388.04,
+          "orderRelation": "Oco"
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:03:15.623Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 354.7,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:03:46.907Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 336.05,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:04:18.565Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 345.37,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:04:49.351Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 350.03,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:05:20.272Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 352.36,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:05:51.343Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 353.53,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:06:22.667Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 352.94,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:06:54.424Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 352.65,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:26.038Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "price": 352.79,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:37.406Z",
+      "code": "drill_target_filled",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "activity": {
+          "orderId": "5042033222",
+          "status": "FinalFill",
+          "activityTime": "2026-11-24T15:07:36.602000Z",
+          "averagePrice": 352.58,
+          "fillAmount": 1
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:37.776Z",
+      "code": "drill_sibling_checked",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "sibling": {
+          "orderId": "5042033223",
+          "goneBeforeCleanup": true,
+          "statuses": ["Placed", "Cancelled", "Cancelled"]
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:37.776Z",
+      "code": "drill_instrument_passed",
+      "detail": {
+        "symbol": "AAPL:xnas",
+        "phase": "full"
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:37.776Z",
+      "code": "drill_instrument_started",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "assetType": "CfdOnEtf"
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:38.311Z",
+      "code": "drill_entry_placed",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "status": 200,
+        "body": {
+          "ExternalReference": "drill-1795532593431-4361",
+          "OrderId": "5042033343",
+          "Orders": [
+            {
+              "ExternalReference": "drill-1795532593431-4361:target",
+              "OrderId": "5042033344"
+            },
+            {
+              "ExternalReference": "drill-1795532593431-4361:stop",
+              "OrderId": "5042033345"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:38.397Z",
+      "code": "drill_entry_filled",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1023
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:38.486Z",
+      "code": "drill_stop_resting",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "order": {
+          "orderId": "5042033345",
+          "uic": 4361,
+          "assetType": "CfdOnEtf",
+          "openOrderType": "StopIfTraded",
+          "status": "Working",
+          "buySell": "Buy",
+          "amount": 1,
+          "price": 1127.8,
+          "orderRelation": "Oco"
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:07:39.336Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1028.2,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:08:10.816Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 975.2,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:08:42.266Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1001.6,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:09:13.713Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1014.8,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:09:44.954Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1021.4,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:10:16.088Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1024.8,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:10:46.487Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1023,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:11:17.754Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1023.8,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:11:48.731Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1023.4,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:12:20.163Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1023.6,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:12:52.136Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "price": 1024.2,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:23.293Z",
+      "code": "drill_target_filled",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "activity": {
+          "orderId": "5042033344",
+          "status": "FinalFill",
+          "activityTime": "2026-11-24T15:13:22.192000Z",
+          "averagePrice": 1023.6,
+          "fillAmount": 1
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:23.601Z",
+      "code": "drill_sibling_checked",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "sibling": {
+          "orderId": "5042033345",
+          "goneBeforeCleanup": true,
+          "statuses": ["Placed", "Cancelled", "Cancelled"]
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:23.601Z",
+      "code": "drill_instrument_passed",
+      "detail": {
+        "symbol": "ISF:xlon",
+        "phase": "full"
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:23.601Z",
+      "code": "drill_instrument_started",
+      "detail": {
+        "symbol": "RR:xlon",
+        "assetType": "CfdOnStock",
+        "side": "long"
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:24.115Z",
+      "code": "drill_entry_placed",
+      "detail": {
+        "symbol": "RR:xlon",
+        "status": 200,
+        "body": {
+          "ExternalReference": "drill-1795532593431-878",
+          "OrderId": "5042033371",
+          "Orders": [
+            {
+              "ExternalReference": "drill-1795532593431-878:target",
+              "OrderId": "5042033372"
+            },
+            {
+              "ExternalReference": "drill-1795532593431-878:stop",
+              "OrderId": "5042033373"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:24.209Z",
+      "code": "drill_entry_filled",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1315.2
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:24.309Z",
+      "code": "drill_stop_resting",
+      "detail": {
+        "symbol": "RR:xlon",
+        "order": {
+          "orderId": "5042033373",
+          "uic": 878,
+          "assetType": "CfdOnStock",
+          "openOrderType": "StopIfTraded",
+          "status": "Working",
+          "buySell": "Sell",
+          "amount": 1,
+          "price": 1184,
+          "orderRelation": "Oco"
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:25.164Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1308.6,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:13:56.332Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1378.2,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:14:28.266Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1343.4,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:15:00.479Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1326,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:15:30.988Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1317.4,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:16:02.281Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1313,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:16:33.412Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1315.2,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:17:04.359Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1314.2,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:17:34.786Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1313.6,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:18:05.125Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1313.4,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:18:35.596Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1313.2,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:19:06.703Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1312.4,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:19:37.271Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1311,
+        "status": 400
+      }
+    },
+    {
+      "at": "2026-11-24T15:20:07.800Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1311.8,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:20:39.612Z",
+      "code": "drill_target_amended",
+      "detail": {
+        "symbol": "RR:xlon",
+        "price": 1311.4,
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-11-24T15:20:44.345Z",
+      "code": "drill_target_filled",
+      "detail": {
+        "symbol": "RR:xlon",
+        "activity": {
+          "orderId": "5042033372",
+          "status": "FinalFill",
+          "activityTime": "2026-11-24T15:20:43.608000Z",
+          "averagePrice": 1311.8,
+          "fillAmount": 1
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:20:44.691Z",
+      "code": "drill_sibling_checked",
+      "detail": {
+        "symbol": "RR:xlon",
+        "sibling": {
+          "orderId": "5042033373",
+          "goneBeforeCleanup": true,
+          "statuses": ["Placed", "Cancelled", "Cancelled"]
+        }
+      }
+    },
+    {
+      "at": "2026-11-24T15:20:44.691Z",
+      "code": "drill_instrument_passed",
+      "detail": {
+        "symbol": "RR:xlon",
+        "phase": "full"
+      }
+    },
+    {
+      "at": "2026-11-24T15:20:44.692Z",
+      "code": "drill_cleanup_started",
+      "detail": {
+        "instruments": 3
+      }
+    }
+  ],
+  "passed": true,
+  "account": {
+    "isTrialAccount": true,
+    "currency": "EUR"
+  },
+  "flatBefore": {
+    "at": "2026-11-24T15:03:13.688Z",
+    "netPositions": 0,
+    "openOrders": 0
+  },
+  "flatAfter": {
+    "at": "2026-11-24T15:20:44.850Z",
+    "netPositions": 0,
+    "openOrders": 0
+  },
+  "finishedAt": "2026-11-24T15:20:45.025Z"
+}
