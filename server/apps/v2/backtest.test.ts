@@ -8,6 +8,7 @@ import type {
 import type { BarSeries, DailyBar, LogEntry } from '../../shared/index.js';
 import { SimulatedClock } from '../../shared/index.js';
 import { migratedMemoryStore } from '../../shared/store/migrated-template.js';
+import { ARM2_BACKTEST_SPEC } from './arm2-backtest.js';
 import {
   type BacktestInput,
   type BacktestTrial,
@@ -189,6 +190,34 @@ function ledger(): TrialLedger {
     new SimulatedClock(new Date('2026-09-26T00:00:00.000Z')),
     SESSION_B,
   );
+}
+
+function exitingSleeve(exitFrom: string): SleeveFactory {
+  return (m) => {
+    const inner = trendSleeve('flip-exit', 'UP', 0)(m);
+    return {
+      ...inner,
+      decide: async (context, instruments) => {
+        const output = await inner.decide(context, instruments);
+        if (context.tradingDate < exitFrom) return output;
+        return {
+          ...output,
+          decisions: output.decisions.map((decision) => ({
+            ...decision,
+            action: 'exit' as const,
+            reason: 'fixture exit',
+          })),
+        };
+      },
+    };
+  };
+}
+
+function withBooks(factory: SleeveFactory, books: SleeveSpec['books']): SleeveFactory {
+  return (m) => {
+    const inner = factory(m);
+    return { ...inner, spec: { ...inner.spec, books } };
+  };
 }
 
 const FLAT_TRIAL: BacktestTrial = {
@@ -391,6 +420,27 @@ describe('runBacktest', { timeout: 120_000 }, () => {
       expect(row.matchedSessions).toBeGreaterThan(row.matched);
       expect(row.heldSessions).toBe(row.matchedSessions);
     }
+  });
+
+  it('#2226: matches and serves random entries copied from an arm 2 trial on its technical-only book', async () => {
+    const randomRows = async (books?: SleeveSpec['books']) => {
+      const db = migratedMemoryStore();
+      const clock = new SimulatedClock(new Date('2026-10-08T00:00:00Z'));
+      const run = input({
+        trials: input().trials.map((trial) => ({
+          ...trial,
+          sleeve: books ? withBooks(trial.sleeve, books) : trial.sleeve,
+        })),
+        ledger: new TrialLedger(db, clock, SESSION_B),
+        randomCanary: { log: new CanaryLog(db, clock), runs: 2 },
+      });
+      await runBacktest(run);
+      return run.randomCanary?.log.list().map((row) => JSON.parse(row.result));
+    };
+    const arm2 = await randomRows(ARM2_BACKTEST_SPEC.books);
+    expect(arm2?.[0]?.matched).toBeGreaterThan(0);
+    expect(arm2?.[0]?.traded).toBe(arm2?.[0]?.matched);
+    expect(arm2).toEqual(await randomRows());
   });
 
   it('re-enters a random run after an early stop and counts the run whose last redraw has no session left to hold', async () => {
@@ -603,6 +653,46 @@ describe('runBacktest', { timeout: 120_000 }, () => {
     );
     const primary = await runBacktest(input());
     expect(result.trials[0]?.equity).toEqual(primary.trials[0]?.equity);
+  });
+
+  it("#2226: counts an arm 2 trial's settled trades on its technical-only book", async () => {
+    const exiting = exitingSleeve(DATES[80] as string);
+    const run = (sleeve: SleeveFactory) =>
+      runBacktest(input({ trials: [{ config: { flip: true }, sleeve }, FLAT_TRIAL] }));
+    const arm2 = await run(withBooks(exiting, ARM2_BACKTEST_SPEC.books));
+    const primary = await run(exiting);
+    const pnl = arm2.trials[0]?.tradePnl as readonly number[];
+    expect(pnl.length).toBeGreaterThan(1);
+    expect(pnl).toEqual(primary.trials[0]?.tradePnl);
+    expect(arm2.verdict.trials[0]?.settledTrades).toBe(pnl.length);
+    expect(arm2.verdict.trials[0]?.profitFactor).not.toBeNull();
+    expect(arm2.verdict.trials[0]?.profitFactor).toBe(primary.verdict.trials[0]?.profitFactor);
+  });
+
+  it('#2226: counts the primary book of a sleeve whose shadow is declared ahead of it', async () => {
+    const exiting = exitingSleeve(DATES[80] as string);
+    const shadowed = withBooks(exiting, [
+      { variant: 'no-veto', instantiated: true },
+      { variant: 'primary', instantiated: true },
+    ]);
+    const run = (sleeve: SleeveFactory) =>
+      runBacktest(input({ trials: [{ config: { flip: true }, sleeve }, FLAT_TRIAL] }));
+    const result = await run(shadowed);
+    const primary = await run(exiting);
+    expect(result.trials[0]?.equity).toEqual(primary.trials[0]?.equity);
+    expect(result.trials[0]?.tradePnl).toEqual(primary.trials[0]?.tradePnl);
+  });
+
+  it('#2226: refuses a sleeve with no primary book and several instantiated ones before recording any trial', async () => {
+    const ambiguous = withBooks(trendSleeve('trend-5', 'UP', 5), [
+      { variant: 'technical-only', instantiated: true },
+      { variant: 'no-veto', instantiated: true },
+    ]);
+    const run = input({ trials: [{ config: { lookback: 5 }, sleeve: ambiguous }, FLAT_TRIAL] });
+    await expect(runBacktest(run)).rejects.toThrow(
+      'backtest: trend-5 has no primary book and no single instantiated one (technical-only, no-veto)',
+    );
+    expect(run.ledger.count()).toBe(2);
   });
 
   it('counts a changed sizing as a new trial', async () => {
@@ -893,26 +983,8 @@ describe('runBacktest', { timeout: 120_000 }, () => {
 
   it('#1785: a signal-driven exit rests, fills through the cycle, and stays flat', async () => {
     const exitFrom = DATES[80] as string;
-    const flipExit: SleeveFactory = (m) => {
-      const inner = trendSleeve('flip-exit', 'UP', 0)(m);
-      return {
-        ...inner,
-        decide: async (context, instruments) => {
-          const output = await inner.decide(context, instruments);
-          if (context.tradingDate < exitFrom) return output;
-          return {
-            ...output,
-            decisions: output.decisions.map((decision) => ({
-              ...decision,
-              action: 'exit' as const,
-              reason: 'fixture exit',
-            })),
-          };
-        },
-      };
-    };
     const result = await runBacktest(
-      input({ trials: [{ config: { flip: true }, sleeve: flipExit }, FLAT_TRIAL] }),
+      input({ trials: [{ config: { flip: true }, sleeve: exitingSleeve(exitFrom) }, FLAT_TRIAL] }),
     );
     const equity = result.trials[0]?.equity as readonly number[];
     const exitIndex = result.dates.indexOf(exitFrom);

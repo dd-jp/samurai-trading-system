@@ -44,6 +44,7 @@ import {
   type Trade,
 } from './random-canary.js';
 import {
+  bookSpecsFor,
   CapitalConfigStore,
   ENTRY_LIMIT_OFFSET,
   type EntryLimitOffset,
@@ -150,13 +151,14 @@ export function fencedMarket(market: MarketData, today: () => string): MarketDat
   };
 }
 
-function refuseForwardPaper(sleeves: readonly Sleeve[]): void {
+function refuseUnbacktestable(sleeves: readonly Sleeve[]): void {
   for (const sleeve of sleeves) {
     if (sleeve.spec.validation !== 'backtest') {
       throw new Error(
         `backtest refuses sleeve '${sleeve.id}': it is validated by forward paper only (doc 66 Q15, S7)`,
       );
     }
+    countedBookId(sleeve);
   }
 }
 
@@ -248,15 +250,28 @@ function seriesFrom(startEquity: number, marks: readonly number[]): BookSeries {
   };
 }
 
-// Arm 2's only book is 'technical-only' (#1773), so a backtest marks the sleeve's first
-// instantiated book rather than assuming 'primary'
-function markedEquity(report: CycleReport, sleeve: Sleeve, date: string): number {
+// Arm 2's only book is 'technical-only' (#1773); a shadow beside a primary book never counts, and
+// with neither a primary book nor a single one no book can stand for the trial (#2226)
+function countedBookId(sleeve: Pick<Sleeve, 'id' | 'spec'>): string {
+  const instantiated = bookSpecsFor([sleeve]).filter((book) => book.instantiated);
+  const counted =
+    instantiated.find((book) => book.variant === 'primary') ??
+    (instantiated.length === 1 ? instantiated[0] : undefined);
+  if (counted === undefined) {
+    const variants = instantiated.map((book) => book.variant).join(', ');
+    throw new Error(
+      `backtest: ${sleeve.id} has no primary book and no single instantiated one (${variants})`,
+    );
+  }
+  return counted.id;
+}
+
+function markedEquity(report: CycleReport, bookId: string, date: string): number {
   if (report.submitted_orders > 0) {
     throw new Error(`backtest: ${date} submitted ${report.submitted_orders} orders to a broker`);
   }
-  const variant = sleeve.spec.books.find((book) => book.instantiated)?.variant;
-  const book = report.books.find((row) => row.book_id === `${sleeve.id}/${variant}`);
-  if (book === undefined) throw new Error(`backtest: ${sleeve.id} has no marked book on ${date}`);
+  const book = report.books.find((row) => row.book_id === bookId);
+  if (book === undefined) throw new Error(`backtest: ${bookId} has no mark on ${date}`);
   return book.equity_gbp;
 }
 
@@ -279,18 +294,18 @@ function seedCapital(
 async function replay(
   cycle: CycleComposition,
   clock: SimulatedClock,
-  sleeves: readonly Sleeve[],
+  books: readonly string[],
   dates: readonly string[],
   today: { current: string },
 ): Promise<number[][]> {
   const deps: CycleComposition = { ...cycle, closeEndedSeries: true };
-  const marks = sleeves.map((): number[] => []);
+  const marks = books.map((): number[] => []);
   for (const date of dates) {
     today.current = date;
     clock.advanceTo(new Date(`${date}T00:00:00.000Z`));
     const report = await runCycle(deps, date);
-    sleeves.forEach((sleeve, index) => {
-      (marks[index] as number[]).push(markedEquity(report, sleeve, date));
+    books.forEach((bookId, index) => {
+      (marks[index] as number[]).push(markedEquity(report, bookId, date));
     });
   }
   return marks;
@@ -394,6 +409,7 @@ async function simulate(
   hooks: SimulationHooks = {},
 ): Promise<Simulation> {
   const first = dates[0] as string;
+  const books = sleeves.map(countedBookId);
   const db = openSharedStore(':memory:');
   try {
     hooks.attach?.(db);
@@ -421,8 +437,7 @@ async function simulate(
       ukStockCfdRefusal: input.ukStockCfdOpen === true ? UK_STOCK_CFD_OPEN : undefined,
       dividendFeed: input.cfdDividends?.feed,
     });
-    const marks = await replay(cycle, clock, sleeves, dates, today);
-    const books = sleeves.map((sleeve) => `${sleeve.id}/primary`);
+    const marks = await replay(cycle, clock, books, dates, today);
     return {
       opening,
       marks,
@@ -453,7 +468,7 @@ async function delayedSeries(
 ): Promise<BookSeries[]> {
   const view = fenced(input);
   const sleeves = canary.trials.map((trial) => trial.sleeve(view.market));
-  refuseForwardPaper(sleeves);
+  refuseUnbacktestable(sleeves);
   return seriesOf(await simulate(input, sleeves, view.today, dates), sleeves);
 }
 
@@ -567,7 +582,7 @@ async function randomCanaryRuns(
         spec: source.spec,
         draws: draws[index] as RandomDraws,
         dates: run.dates,
-        book: ledger.book(`${id}/primary`),
+        book: ledger.book(countedBookId({ id, spec: source.spec })),
       },
       view.market,
     );
@@ -647,7 +662,7 @@ async function simulateRecorded(input: BacktestInput): Promise<RecordedSimulatio
   const trialSleeves = input.trials.map((trial) => trial.sleeve(view.market));
   const benchmarkSleeve = input.benchmark.sleeve(view.market);
   const sleeves = [...trialSleeves, benchmarkSleeve];
-  refuseForwardPaper(sleeves);
+  refuseUnbacktestable(sleeves);
   const share = trialsShare(trialSleeves);
   const dates = backtestSessions(
     input.market,
