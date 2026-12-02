@@ -447,7 +447,7 @@ describe('the LSE table coverage cliff (#1378)', () => {
     expect(calendar.isTradingDay(new Date('2029-12-26T12:00:00Z'))).toBe(false);
     expect(calendar.isTradingDay(new Date('2029-12-27T12:00:00Z'))).toBe(true);
     expect(new Date('2029-12-24T12:00:00Z').getUTCDay()).toBe(1);
-    expect(calendar.sessionEnd(new Date('2029-12-31T10:00:00Z')).toISOString()).toBe(
+    expect(calendar.sessionEnd(new Date('2029-12-31T10:00:00Z'))?.toISOString()).toBe(
       '2029-12-31T12:30:00.000Z',
     );
   });
