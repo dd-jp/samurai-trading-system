@@ -41,11 +41,11 @@ import {
   ukPoolCatalogue,
 } from './arm2-uk-pool.js';
 import {
+  BACKTEST_LOSS_CAP_GBP,
   type BacktestInput,
   type BacktestResult,
   type BacktestSimulation,
   type BacktestTrial,
-  BACKTEST_LOSS_CAP_GBP,
   backtestSessions,
   runBacktest,
   simulateBacktest,
