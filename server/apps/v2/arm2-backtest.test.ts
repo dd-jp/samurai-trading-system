@@ -94,6 +94,23 @@ describe('arm2BacktestSleeve (#1860)', () => {
     });
   });
 
+  it('#1750: a retuned sizing moves the stop it decides and the spec the gate sizes by', async () => {
+    const context = { tradingDate, macroDay: false, dryRun: true };
+    const decided = async (sizing?: typeof ARM2_SLEEVE_SPEC.sizing) => {
+      const sleeve = arm2BacktestSleeve({ bars, constituents: () => ['UP'] }, 'r', sizing)(market);
+      const [decision] = (await sleeve.decide(context, ['UP'])).decisions;
+      return { spec: sleeve.spec, decision: decision as SleeveDecision };
+    };
+    const base = await decided();
+    const sizing = { ...ARM2_SLEEVE_SPEC.sizing, stopAtrMultiple: 2.5, timeStopTradingDays: 15 };
+    const retuned = await decided(sizing);
+    const { price, atr } = base.decision as { price: number; atr: number };
+    expect(base.decision.stop_price).toBeCloseTo(price - 2 * atr, 10);
+    expect(retuned.decision.stop_price).toBeCloseTo(price - 2.5 * atr, 10);
+    expect(retuned.spec).toEqual({ ...ARM2_BACKTEST_SPEC, sizing });
+    expect(base.spec).toEqual(ARM2_BACKTEST_SPEC);
+  });
+
   it('hashes the same inputs as arm 2 itself', async () => {
     const context = { tradingDate, macroDay: false, dryRun: true };
     const copy = arm2BacktestSleeve({ bars, constituents: () => ['UP'] }, 'arm2-copy')(market);

@@ -296,10 +296,14 @@ export function actionFor(
   }
 }
 
-export function stopFor(action: SleeveAction, read: TechnicalRead): number | undefined {
+export function stopFor(
+  action: SleeveAction,
+  read: TechnicalRead,
+  atrMultiple: number = DEBATE_STOP_ATR_MULTIPLE,
+): number | undefined {
   if (read.atr === undefined) return undefined;
-  if (action === 'enter_long') return read.price - DEBATE_STOP_ATR_MULTIPLE * read.atr;
-  if (action === 'enter_short') return read.price + DEBATE_STOP_ATR_MULTIPLE * read.atr;
+  if (action === 'enter_long') return read.price - atrMultiple * read.atr;
+  if (action === 'enter_short') return read.price + atrMultiple * read.atr;
   return undefined;
 }
 

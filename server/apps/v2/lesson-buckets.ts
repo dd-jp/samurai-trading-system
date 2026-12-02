@@ -142,7 +142,11 @@ function readSettled(
     .all(bookId, baselineBookId, asOf) as SettledOutcome[];
 }
 
-function unsettledClosesBefore(
+export function settledTradesBefore(db: StoreHandle, asOf: string, bookId: string): number {
+  return readSettled(db, asOf, bookId, bookId).length;
+}
+
+export function unsettledClosesBefore(
   db: StoreHandle,
   asOf: string,
   bookId: string,

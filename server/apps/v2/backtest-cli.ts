@@ -348,15 +348,16 @@ export async function runCrossAssetTrendAgainst(
   );
 }
 
-interface ResearchRun {
+export interface ResearchRun {
   readonly market: MarketData;
   readonly bars: BarsSource;
   readonly halfSpreadBps: (instrument: string) => number;
   readonly research: ResearchLogs;
   readonly options: ResolvedCliOptions;
+  readonly store: StoreHandle;
 }
 
-async function withResearchLedger<T>(
+export async function withResearchLedger<T>(
   cliOptions: BacktestCliOptions,
   run: (research: ResearchRun) => Promise<T>,
 ): Promise<T> {
@@ -370,7 +371,7 @@ async function withResearchLedger<T>(
       ledger: new TrialLedger(db, clock, sessionBLedger()),
       canaries: new CanaryLog(db, clock),
     };
-    return await run({ market, bars, halfSpreadBps, research, options });
+    return await run({ market, bars, halfSpreadBps, research, options, store: db });
   } finally {
     db.close();
   }
@@ -420,7 +421,7 @@ export async function runMeanReversionAgainst(
   );
 }
 
-function constituentsReader(path: string): (tradingDate: string) => readonly string[] {
+export function constituentsReader(path: string): (tradingDate: string) => readonly string[] {
   const csv = readFileSync(path, 'utf8');
   return (tradingDate) => currentConstituents(csv, tradingDate);
 }
