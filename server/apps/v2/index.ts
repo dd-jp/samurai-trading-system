@@ -75,6 +75,7 @@ import { heartbeatFor, pingJournal, withHeartbeat } from './heartbeat.js';
 import { cycleInputDigests, RecordingBarsSource, recordInputDigests } from './input-digest.js';
 import { type FaultLedger, Journal } from './journal/index.js';
 import { type LessonSource, latestLessonSource } from './lesson-select.js';
+import { type ProviderAuthFaults, providerAuthFaults } from './provider-auth-faults.js';
 import {
   assertArm2RunsBesideDebate,
   assertCapitalShares,
@@ -368,6 +369,7 @@ export function splitFeedFor(
   options: V2RootOptions,
   db: StoreHandle,
   clock: Clock,
+  authFaults: ProviderAuthFaults,
 ): SplitFeed | undefined {
   const apiKey = options.eodhdApiKey?.trim() ?? '';
   if (options.dryRun || apiKey === '') return undefined;
@@ -381,6 +383,7 @@ export function splitFeedFor(
       credentials === undefined ? undefined : new AlpacaSplitsClient(credentials, fetchImpl, now),
     reads: new SqliteSplitReads(store),
     checks: new SqliteSplitChecks(store, clock),
+    authFaults,
     clock,
   });
 }
@@ -389,12 +392,13 @@ export function dividendFeedFor(
   options: V2RootOptions,
   db: StoreHandle,
   clock: Clock,
+  authFaults: ProviderAuthFaults,
 ): CfdDividendFeed | undefined {
   const apiKey = options.eodhdApiKey?.trim() ?? '';
   if (options.dryRun || apiKey === '') return undefined;
   const eodhd = new EodhdClient(apiKey, options.splitFetch ?? fetch, () => clock.now());
   const reads = new SqliteDividendReads(guardedStore(db, 'v2'));
-  return liveDividendFeed({ eodhd, reads, clock }, options.tradingDate);
+  return liveDividendFeed({ eodhd, reads, authFaults, clock }, options.tradingDate);
 }
 
 function brokerModeFor(options: V2RootOptions): BrokerMode {
@@ -670,6 +674,7 @@ export function composeV2Root(options: V2RootOptions): V2Root {
   refuseKeylessPaperRun(options);
   const clock = options.clock ?? new SystemClock();
   const logger = options.logger ?? STDERR_LOGGER;
+  const authFaults = providerAuthFaults(logger);
   const db = options.store ?? openSharedStore(storePathFor(options));
   const { news, ukNews } = newsWiringFor(options, db, logger);
   const scripted: ScriptedTransport[] = [];
@@ -733,8 +738,8 @@ export function composeV2Root(options: V2RootOptions): V2Root {
     brokerMode: brokerModeFor(options),
     venueSessions: venueSessionsFor(options),
     runStartedAt: options.runStartedAt,
-    splitFeed: splitFeedFor(options, db, clock),
-    dividendFeed: dividendFeedFor(options, db, clock),
+    splitFeed: splitFeedFor(options, db, clock, authFaults),
+    dividendFeed: dividendFeedFor(options, db, clock, authFaults),
   });
   const lease = new RunLease(db, clock);
   const quotes = quotesFor(options);

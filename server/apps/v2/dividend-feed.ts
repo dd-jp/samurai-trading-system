@@ -11,6 +11,7 @@ import {
   type SqliteDividendReads,
   ukStockTidm,
 } from './data/index.js';
+import type { ProviderAuthFaults } from './provider-auth-faults.js';
 
 export interface DividendRequest extends DividendWindow {
   readonly instrument: string;
@@ -57,6 +58,7 @@ function covered(
 export interface LiveDividendFeedDeps {
   readonly eodhd: DividendsReader;
   readonly reads: SqliteDividendReads;
+  readonly authFaults: ProviderAuthFaults;
   readonly clock: Clock;
 }
 
@@ -69,6 +71,7 @@ export function liveDividendFeed(deps: LiveDividendFeedDeps, tradingDate: string
       deps.reads.recordRead('cycle', tradingDate, read, deps.clock.now());
     } catch (error) {
       const failed = { symbol, ...window, reason: dividendReadFailure(error) };
+      deps.authFaults.failed('eodhd', failed.reason, tradingDate);
       deps.reads.recordFailure('cycle', tradingDate, failed, deps.clock.now());
     }
   };
