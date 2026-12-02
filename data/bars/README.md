@@ -30,6 +30,13 @@ Committed under doc 70 ruling (k) (David, 2026-09-23), except the Parquet store 
 
 - Source: [`fja05680/sp500`](https://github.com/fja05680/sp500), file `S&P 500 Historical Components & Changes (Updated).csv`, fetched 2026-09-23. Licence: **MIT**, Copyright (c) 2019-2020 Farrell J. Aultman. The full file (2,721 rows, 1996-01-02 to 2026-08-18) has sha256 `36326709d46d6cd25834de5df457b16f5f96fad3a06b9beac28f7b88aa0b0d54`; the committed copy keeps only the rows from 2016-01-04 onward (489 rows), format `date,tickers` unchanged.
 - Membership on a decision date is the last row on or before it.
+- Refresh of 2026-12-02 (#2218): the upstream file had not moved (same sha256, last row still 2026-08-18; last push 2026-09-07), so the four rows after 2026-08-18 were derived by hand from the changes table in Wikipedia's "Historical components of the S&P 500" (revision 1387311792, CC BY-SA 4.0), the source upstream itself maintains from:
+  - 2026-09-21: BE, ILMN and P join; TAP, BLDR and TTD leave.
+  - 2026-10-01: VYLR joins (Corteva's spin-off).
+  - 2026-10-06: TWLO joins; CTVA and WBD leave. PSKY trades as SKYD from that day (Alpaca name change, process date 2026-10-06), so the ticker switches in place, as PARA did to PSKY on 2025-08-08.
+  - 2026-10-30: OKTA joins; KVUE leaves.
+  - The 2026-10-30 row matches the current list in "List of S&P 500 companies" (revision 1384572480) name for name, 503 tickers.
+- Replay: the cycles of 2026-09-21 to 2026-12-02 decided on the 2026-08-18 row. Replay one of those days with `--constituents` pointing at the file as it stood before this refresh (`git show 7b3fc40a:data/bars/sp500-constituents.csv`), or it sees members that cycle did not.
 
 ## `fx/gbpusd-boe-xudluss.csv` — USD per GBP
 
