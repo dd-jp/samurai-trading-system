@@ -4,7 +4,7 @@
 
 ## What this is
 
-Candidate 4 of 5 under S2: post-earnings-announcement drift (PEAD) on US large caps at Alpaca. It follows candidate 1 (cross-asset trend, FAIL), candidate 2 (mean reversion, FAIL) and candidate 3 (volatility-targeted index hold, FAIL, trials 15 and 16, recorded on [#2002](https://github.com/dd-jp/samurai-trading-system/issues/2002#issuecomment-6267835646) on 2026-10-19). Candidate 5 (#1861) runs after it. Under S4 it runs whatever the earlier candidates returned.
+Candidate 4 of 5 under S2: post-earnings-announcement drift (PEAD) on US large caps at Alpaca. It follows candidate 1 (cross-asset trend, FAIL), candidate 2 (mean reversion, FAIL) and candidate 3 (volatility-targeted index hold, FAIL, trials 15 and 16, run 2026-10-18 and recorded on [#2002](https://github.com/dd-jp/samurai-trading-system/issues/2002#issuecomment-6267835646)). Candidate 5 (#1861) runs after it. Under S4 it runs whatever the earlier candidates returned.
 
 The data route is the one S5 ruled on 2026-10-22: event dates and times from SEC EDGAR 8-K filings carrying item 2.02, and the surprise measured as the reaction-session return in excess of SPY on the Alpaca bars already stored (`docs/research/79-pead-earnings-data.md`). No consensus estimate is used.
 
@@ -115,7 +115,7 @@ Under ruling (a) of 2026-10-02 the whole-ledger count is checked against the lim
 
 ## Holdability
 
-Measured on 2026-12-02 against the Mac's Parquet bar store (Alpaca venue, read-only), the constituents file and the BoE GBP/USD file. On each of 38 dates (the first session of each quarter from 2016-07-01 to 2025-07-01, plus 2025-09-24), the point-in-time top 300 came from `liquidityCore`. For each name, ATR(20) and price came from `baseRead` on the 40 bars before the date, converted at the year-start fix, and `positionSizeShares` was called with £7,000 equity, no macro-day cut and no volume cap. A name counts as holdable at one whole share or more.
+Measured by `docs/research/81-pead-holdability-probe.mts` on 2026-12-02 against the Mac's Parquet bar store (Alpaca venue, read-only), the constituents file and the BoE GBP/USD file. On each of 38 dates (the first session of each quarter from 2016-07-01 to 2025-07-01, plus 2025-09-24), the point-in-time top 300 came from `liquidityCore`. For each name, ATR(20) and price came from `baseRead` on the 40 bars before the date, converted at the year-start fix, and `positionSizeShares` was called with £7,000 equity, no macro-day cut and no volume cap. A name counts as holdable at one whole share or more.
 
 | Risk / stop | Min | Median | Max | 2025-09-24 |
 | --- | --- | --- | --- | --- |
