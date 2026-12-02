@@ -806,5 +806,4 @@ describe('Step 4b fault matrix (#1747)', () => {
   });
 
   it.todo('Mac asleep: a missed launchd wake and the late-wake cutoff on the real host (#2002)');
-  it.todo('broker partial fill: protective legs on a part-filled, then cancelled, bracket (#1938)');
 });
