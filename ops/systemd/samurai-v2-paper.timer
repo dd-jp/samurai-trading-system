@@ -1,0 +1,9 @@
+[Unit]
+Description=Samurai v2 paper cycle, weekdays 07:30 London
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 07:30:00 Europe/London
+Persistent=true
+
+[Install]
+WantedBy=timers.target

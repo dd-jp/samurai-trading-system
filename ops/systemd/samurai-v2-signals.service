@@ -1,0 +1,19 @@
+[Unit]
+Description=Samurai v2 signals endpoint
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=samurai
+WorkingDirectory=/home/samurai/samurai-trading-system
+Environment=PATH=/home/samurai/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/node --env-file=/home/samurai/samurai-trading-system/.env.local --import tsx /home/samurai/samurai-trading-system/server/apps/v2/signals/main.ts
+StandardOutput=append:/home/samurai/samurai-trading-system/data/logs/v2-signals.log
+StandardError=append:/home/samurai/samurai-trading-system/data/logs/v2-signals.log
+Restart=always
+RestartSec=30
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target
